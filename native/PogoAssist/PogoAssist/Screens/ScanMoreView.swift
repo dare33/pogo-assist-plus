@@ -15,8 +15,8 @@ struct ScanMoreView: View {
                 if !SharedStore.containerAvailable {
                     Panel(tint: .orange) { Text("The app group is not available, so a scan cannot reach the app. Check Signing and Capabilities on both targets.").font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red) }
                 }
-                if let warning = model.tapCommandWarning {
-                    Panel(tint: .orange) { Label(warning, systemImage: "exclamationmark.octagon.fill").font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red) }
+                if model.tapCommandWarning != nil {
+                    Panel(tint: .orange) { TapCommandWarningView() }
                 }
                 paging
                 before

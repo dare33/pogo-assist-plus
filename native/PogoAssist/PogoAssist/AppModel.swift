@@ -485,10 +485,20 @@ final class AppModel: ObservableObject {
     /// screen the pace is forced to Swipe, but a tap command made earlier (Display Zoom turned on since, a restore onto another phone) is
     /// still installed in Voice Control.
     var tapCommandsOnOtherScreens: [VoiceCommandFile.Pace] {
+        TapCommandCheck.onOtherScreens(accounts: allVoiceRecords, current: screenLabel)
+    }
+
+    /// Every account's voice records, with what was just made for the selected account counted even before it is read back.
+    private var allVoiceRecords: [String: [(pace: VoiceCommandFile.Pace, screen: String?)]] {
         var all = deviceVoiceCache
-        // What was just made for the selected account counts even before it is read back.
         all[account ?? "", default: []].append(contentsOf: voiceRecords.map { (pace: $0.key, screen: $0.value.screen) })
-        return TapCommandCheck.onOtherScreens(accounts: all, current: screenLabel)
+        return all
+    }
+    /// Every account's set record, with the selected account's as shown.
+    private var allSetRecords: [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]] {
+        var all = deviceSetCache
+        if let r = setRecord { all[account ?? "", default: []].append((kind: r.kind, screen: r.screen)) }
+        return all
     }
 
     /// The voice records of every account on this device (Voice Control's commands are device-wide), from the stored keys `voiceLast.<account>.<pace>`.
@@ -504,11 +514,28 @@ final class AppModel: ObservableObject {
     }
     /// A TAP set made for another screen, on any account of this device.
     var tapSetOnOtherScreen: Bool {
-        var all = deviceSetCache
-        if let r = setRecord { all[account ?? "", default: []].append((kind: r.kind, screen: r.screen)) }
-        return TapCommandCheck.setOnOtherScreens(records: all.values.flatMap { $0 }, current: screenLabel)
+        TapCommandCheck.setOnOtherScreens(records: allSetRecords.values.flatMap { $0 }, current: screenLabel)
     }
-    var tapCommandWarning: String? { TapCommandCheck.warning(for: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen) }
+    var tapCommandWarning: String? {
+        TapCommandCheck.warning(for: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen,
+                                screens: TapCommandCheck.flaggedScreens(voice: allVoiceRecords, sets: allSetRecords, current: screenLabel),
+                                current: screenLabel, tapAvailable: tapAvailable)
+    }
+    /// The action under the warning, and the question it asks first; both nil with no warning.
+    var tapDeletedLabel: String? { tapCommandWarning == nil ? nil : TapCommandCheck.deletedLabel(paces: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen) }
+    var tapDeletedQuestion: String? { TapCommandCheck.deletedConfirmation(for: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen) }
+
+    /// The player says the commands the warning names are deleted in Voice Control (the app cannot see it). Removes exactly the records the warning
+    /// flags, on every account: tap paces and tap sets for another screen. Swipe records and records for this screen stay.
+    func forgetTapCommandsOnOtherScreens() {
+        let cleared = TapCommandCheck.recordsToClear(voice: allVoiceRecords, sets: allSetRecords, current: screenLabel)
+        let defaults = UserDefaults.standard
+        for r in cleared.voice { defaults.removeObject(forKey: Keys.voice + r.account + "." + r.pace.rawValue) }
+        for a in cleared.sets { defaults.removeObject(forKey: Keys.set + a) }
+        for r in cleared.voice where r.account == (account ?? "") { voiceRecords[r.pace] = nil }
+        if cleared.sets.contains(account ?? "") { setRecord = nil }
+        refreshDeviceRecords()
+    }
 
     /// The set records of every account on this device, from the stored keys `voiceSet.<account>`.
     static func deviceSetRecords() -> [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]] {
