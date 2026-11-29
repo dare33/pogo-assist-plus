@@ -49,14 +49,15 @@ final class NineSixteenTests: XCTestCase {
         }
     }
 
-    /// The weakest bar colour measured at the ends of real runs: green minus red 46, blue five over green. Also through the device path.
+    /// A bar well inside the search's limits but far from the interior's colour: green minus red 46, blue 5 over green (the interior measured at least 98 and at most 3). Also
+    /// through the device path. The limits themselves are exact in `testTheTealLimitsAreExact`.
     func testTheWeakestMeasuredTealIsStillFound() throws {
         for v in [SyntheticScreen.NineSixteen.plain, .lucky] {
             let img = frame(v, look: .init(colour: SyntheticScreen.nineSixteenWorstBar))
             XCTAssertNotNil(findTealHpBar(img, contentRect(img)), "\(v) full size")
             let a = try analysis(img)
             XCTAssertEqual(a.nineSixteenBar, true, "\(v) through 420 at 750 wide: \(a.flags)")
-            // and one unit past each limit is not
+            // and a bar well past each limit is not (the exact limits are in `testTheTealLimitsAreExact`)
             let tooBlue = frame(v, look: .init(colour: (98, 144, 156)))
             XCTAssertNil(findTealHpBar(tooBlue, contentRect(tooBlue)), "\(v): blue 12 over green")
             let tooRed = frame(v, look: .init(colour: (110, 144, 140)))
@@ -108,8 +109,8 @@ final class NineSixteenTests: XCTestCase {
         }
     }
 
-    /// The per-side margin: a track drawn at exactly the search's thresholds on a steeper card: 9 under the mean of the rows above and below, 4 under the row below (the corpus's weakest figures). Found at
-    /// the thresholds; one more on either (faintSide 5 lost every real fainted frame) loses it.
+    /// The per-side margin: a track drawn 9 under the mean of the rows above and below and 4 under the row below (the corpus's weakest figures) on a steeper card. It pins
+    /// `faintSide`: a threshold of 5 loses it (faintSide 5 lost every real fainted frame). It does not pin `faintDarker`; the default fainted frames above do (9 loses them).
     func testTheFaintedTrackIsFoundWhenItIsOnlyJustUnderTheRowBelow() {
         for v in [SyntheticScreen.NineSixteen.plain, .lucky] {
             let img = frame(v, look: .init(fainted: true, steep: true))
@@ -130,11 +131,36 @@ final class NineSixteenTests: XCTestCase {
         }
     }
 
-    /// A stripe across the whole card is not a bar even with a faint-looking contrast, and a real fainted track beside it is still found.
-    func testAFullWidthStripeIsNotAFaintBarAndDoesNotHideOne() {
-        let stripeOnly = frame(.plain, look: .init(fainted: true, stripe: true))
-        XCTAssertNotNil(findFaintBar(stripeOnly, contentRect(stripeOnly)), "the real track")
-        XCTAssertEqual(findFaintBar(stripeOnly, contentRect(stripeOnly))?.y0 ?? -99, plainRows.y0, accuracy: 4, "not the stripe at 52%")
+    /// A real fainted track is still found when a clean stripe lies below it (the stripe is at 60% down, where no text crosses it).
+    func testAFullWidthStripeDoesNotHideARealFaintedTrack() {
+        let img = frame(.plain, look: .init(fainted: true, stripe: true))
+        let bar = findFaintBar(img, contentRect(img))
+        XCTAssertNotNil(bar, "the real track")
+        XCTAssertEqual(bar?.y0 ?? -99, plainRows.y0, accuracy: 4, "not the stripe at 60%")
+    }
+
+    /// A clean stripe (nothing crosses it) is found as a run when it is a bar's width, so the next two tests are about the guards and not about the drawing.
+    func testACleanStripeOfABarsWidthIsFoundAsAFaintBar() {
+        let img = frame(.noBar, look: .init(stripe: true, stripeFrom: 0.20, stripeTo: 0.75))
+        let bar = findFaintBar(img, contentRect(img))
+        XCTAssertNotNil(bar)
+        XCTAssertEqual(bar?.y0 ?? -99, 1220, accuracy: 4)
+    }
+
+    /// Guard: the run must END inside the span. A stripe that starts where a bar would (32%) and goes across the card to its far edge is 58% of the width and centred
+    /// at 61%, so every other test of the shape passes it; only the end of the run reaching the edge of the span rejects it. (The start half of the guard is covered
+    /// by `barLeftRange`: a run that reaches the span's left edge starts at 10%, outside 16 to 36%, so it cannot be pinned separately.)
+    func testAStripeThatReachesTheEdgeOfTheSpanIsNotAFaintBar() {
+        for from in [0.32, 0.02] {
+            let img = frame(.noBar, look: .init(stripe: true, stripeFrom: from, stripeTo: 0.97))
+            XCTAssertNil(findFaintBar(img, contentRect(img)), "stripe from \(from)")
+        }
+    }
+
+    /// Guard: the width is at most 60%. A clean run from 20% to 85% (65% wide, ending inside the span, centred, starting in range) is rejected only by that.
+    func testARunWiderThanSixtyPercentIsNotAFaintBar() {
+        let img = frame(.noBar, look: .init(stripe: true, stripeFrom: 0.20, stripeTo: 0.85))
+        XCTAssertNil(findFaintBar(img, contentRect(img)))
     }
 
     /// The gate: a phone-shaped frame (0.46) carrying the same teal bar gets no 9:16 search, whatever the colour says.
@@ -150,17 +176,35 @@ final class NineSixteenTests: XCTestCase {
         XCTAssertNil(r.name)
     }
 
-    /// The damaged-bar search runs first, exactly as before: on a 9:16 frame with a valid damaged bar and a faint stripe across the card, the damaged bar wins
-    /// and the frame does not count as a 9:16-searched one.
-    func testTheDamagedBarWinsOverAStripeOnANineSixteenFrame() throws {
-        let img = frame(.plain, look: .init(stripe: true, damaged: true, stamp: false))
+    /// The order: on one 9:16 frame BOTH the damaged-bar search (a grey track with a short red fill at 55%) and the teal search (a teal bar at 60%) would place a bar,
+    /// at different rows, and the damaged one is used, so the frame is not counted as a 9:16-searched one. Moving the 9:16 searches ahead of the damaged-bar search
+    /// makes this fail.
+    func testTheDamagedBarSearchComesBeforeTheNineSixteenSearches() throws {
+        let img = frame(.plain, look: .init(second: 0.60, damaged: true, stamp: false))
         let rect = contentRect(img)
         XCTAssertNil(findHpBar(img, rect))
         let damaged = try XCTUnwrap(findDamagedHpBar(img, rect))
+        let teal = try XCTUnwrap(findTealHpBar(img, rect))
         XCTAssertEqual(damaged.y0, plainRows.y0, accuracy: 4)
+        XCTAssertEqual(teal.y0, 1220, accuracy: 4)
         let (a, _) = FrameReader(text: FakeText(), names: names).analyse(img)
         XCTAssertEqual(a.damagedBar, true)
         XCTAssertNil(a.nineSixteenBar, "the damaged search found it first")
+        XCTAssertLessThan(a.hpRect?.y ?? 9999, 1200, "the HP text is read under the damaged bar, not the teal one")
+    }
+
+    /// Where the teal search's comparisons are exact: blue at most 10 over green, green more than 40 over red. The bar is written straight into the pixels so that
+    /// no colour conversion moves a value.
+    func testTheTealLimitsAreExact() {
+        func found(_ c: (UInt8, UInt8, UInt8)) -> Bool {
+            var img = frame(.noBar)
+            img.fill(Rect(x: 0.25 * 1144, y: Double(plainRows.y0), w: 0.5 * 1144, h: 15), c)
+            return findTealHpBar(img, contentRect(img)) != nil
+        }
+        XCTAssertTrue(found((98, 144, 154)), "blue 10 over green")
+        XCTAssertFalse(found((98, 144, 155)), "blue 11 over green")
+        XCTAssertTrue(found((103, 144, 140)), "green 41 over red")
+        XCTAssertFalse(found((104, 144, 140)), "green 40 over red")
     }
 
     private func check(_ r: FrameReading, _ label: String, hp: HP, name: String? = nil) {

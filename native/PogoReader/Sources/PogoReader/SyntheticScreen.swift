@@ -113,14 +113,17 @@ public struct SyntheticScreen {
 
     /// Bar colours as the reader sees them (interior of the bar, 750 wide through 4:2:0, 174 corpus frames): an ordinary card 53 to 55 /
     /// 163 to 164 / 146 to 148 (green minus blue 15 to 18: it is rejected by `isGreen` on most frames by one unit, which is the fault), a Lucky card 42 to 44 /
-    /// 144 to 145 / 144 to 146 (blue about as high as green). `worstBar` is the weakest the teal search must still find: green minus red 46 and blue
-    /// green plus 5, the values found at the ends of real runs.
+    /// 144 to 145 / 144 to 146 (blue about as high as green). `worstBar` (green minus red 46, blue green plus 5) is a bar well past the interior (interior: green minus red at
+    /// least 98, blue at most 3 over green) and inside the search's limits (green minus red over 40, blue at most 10 over green; 10 was set for margin: the largest
+    /// blue minus green measured in a bar's interior is 3, and the five-unit limit the search first had was reached at the ends of five ordinary frames' runs).
     public static let nineSixteenBar: (Int, Int, Int) = (54, 164, 148), nineSixteenLuckyBar: (Int, Int, Int) = (43, 144, 145), nineSixteenWorstBar: (Int, Int, Int) = (98, 144, 149)
 
     /// What the drawn bar looks like. `fill` is the part of the bar that is teal (the rest is the grey track); `fainted` draws the empty track
     /// instead, darker than the card by `faintContrast` on every channel (the weakest interior pixel measured on 10 corpus frames: 9; the drawn default is 10 because
     /// integer colours lose up to a unit to rounding in the drawer's gradient, which a threshold of 8 on the mean of two rows cannot take); `stripe`
-    /// adds a thin dark band across the whole card at 52% down (nothing in the layout is a bar that wide); `damaged` draws a grey track with a short
+    /// adds a thin dark band at 60% down (inside the faint search's 50 to 62% band, below the HP line, where no text crosses it), from `stripeFrom` to `stripeTo` of
+    /// the width (the whole card by default: nothing in the layout is a bar that wide); `second` adds a second, teal bar at that fraction of the height (for a frame
+    /// on which two searches would each place a bar); `damaged` draws a grey track with a short
     /// red fill, as a damaged Pokémon's bar looks on the phone.
     public struct BarLook {
         public var colour: (Int, Int, Int)?
@@ -128,14 +131,17 @@ public struct SyntheticScreen {
         public var fainted = false
         public var faintContrast = 10
         public var stripe = false
+        public var stripeFrom = 0.02, stripeTo = 0.97
+        public var second: Double?
         public var damaged = false
         /// An ordinary card has the appraisal stamp left of the bar (the damaged-bar search compares the card on both sides of a bar, and the stamp is what
         /// defeats it on the corpus); false draws none, for a test that wants that search to see the card.
         public var stamp = true
-        /// With `fainted`: a steeper card gradient through the bar's rows and a track drawn at exactly the faint search's thresholds (9 under the mean of the rows above and
-        /// below, 4 under the row below: the corpus's weakest figures), so a threshold moved up by one loses it.
+        /// With `fainted`: a steeper card gradient through the bar's rows and a track drawn 9 under the mean of the rows above and below and 4 under the row below (the
+        /// corpus's weakest figures). It pins `faintSide` (4): a threshold of 5 loses it (checked by mutation). It does not pin `faintDarker`: the ordinary fainted frames, drawn 10 under the card, do (9 loses them, checked by mutation).
         public var steep = false
-        public init(colour: (Int, Int, Int)? = nil, fill: Double = 1, fainted: Bool = false, faintContrast: Int = 10, stripe: Bool = false, damaged: Bool = false, stamp: Bool = true, steep: Bool = false) {
+        public init(colour: (Int, Int, Int)? = nil, fill: Double = 1, fainted: Bool = false, faintContrast: Int = 10, stripe: Bool = false, stripeFrom: Double = 0.02, stripeTo: Double = 0.97, second: Double? = nil, damaged: Bool = false, stamp: Bool = true, steep: Bool = false) {
+            self.stripeFrom = stripeFrom; self.stripeTo = stripeTo; self.second = second
             self.colour = colour; self.fill = fill; self.fainted = fainted; self.faintContrast = faintContrast; self.stripe = stripe; self.damaged = damaged; self.stamp = stamp; self.steep = steep
         }
     }
@@ -198,9 +204,10 @@ public struct SyntheticScreen {
                 text("LUCKY POKÉMON", size: 0.0175 * H, centreX: 0.5 * W, baseline: barTop - 0.0165 * H, colour: CGColor(red: 0.2, green: 0.6, blue: 0.5, alpha: 1))
             }
             if look.stripe {
-                let y = 0.52 * H, c = cardColour(y + 0.00375 * H)
-                rect((c.0 - 15, c.1 - 15, c.2 - 15), 0.02 * W, y, 0.95 * W, 0.0075 * H)
+                let y = 0.60 * H, c = cardColour(y + 0.00375 * H)
+                rect((c.0 - 15, c.1 - 15, c.2 - 15), look.stripeFrom * W, y, (look.stripeTo - look.stripeFrom) * W, 0.0075 * H)
             }
+            if let second = look.second { rect(nineSixteenBar, 0.25 * W, second * H, 0.5 * W, 0.0075 * H) }
             if variant != .letteringOnly && variant != .noBar {
                 let track = cardColour(barTop + 0.00375 * H), barW = 0.5 * W
                 if look.damaged {
@@ -237,7 +244,7 @@ public struct SyntheticScreen {
             }
             // `steep`: the track last, written straight into the pixels from the card as drawn (the colour conversion moves a drawn value by a unit, which at these
             // thresholds is the whole margin): under the mean of the rows 18 above and below by 9 (the faint search needs 8) and under the row below by 4 (it needs 4),
-            // the corpus's weakest figures, so a threshold moved up by one loses it. Only the part of the track the stamp and the head leave visible.
+            // the corpus's weakest figures. This pins `faintSide` (see `BarLook.steep`). Only the part of the track the stamp and the head leave visible.
             if look.fainted && look.steep && variant != .letteringOnly && variant != .noBar && !look.damaged {
                 ctx.flush()
                 let mem = raw.baseAddress!.assumingMemoryBound(to: UInt8.self), k = Int((0.009 * H).rounded())

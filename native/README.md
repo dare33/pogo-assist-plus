@@ -371,7 +371,9 @@ Reading:
   foldable iPhone Duo). The appraisal's blue gradient covers the card lower down and tints the HP bar teal. Read the way the reader reads
   it (750 wide through 4:2:0; 174 corpus frames, the middle 80% of the bar), an ordinary card's bar is 53 to 55 / 163 to 164 / 146 to 148
   (green minus blue 15 to 18 against the 16 `isGreen` needs, so it fails on most frames by a unit) and a Lucky card's 42 to 44 / 144 to
-  145 / 144 to 146; the ends of a run reach green minus red 46 and blue minus green 10. No name or HP was read: a real scan paged
+  145 / 144 to 146. The interior's green minus red is at least 98 and its blue minus green at most 3 over green; at the ends of a run the bar blends into the card and passes
+  through any limit, so the search's limits (green over red by more than 40, blue at most 10 over green) are set for margin: the limit it first had, 5, was reached at the ends
+  of five ordinary frames' runs. No name or HP was read: a real scan paged
   correctly and registered nothing. Order of the searches in `FrameReader.analyse`: the green search; then the damaged-bar search exactly as
   before; and only when both found nothing, the content rectangle's width over its height is 0.54 to 0.59 (`nineSixteenAspect`; the 9:16 game
   is 0.5625, a phone about 0.46, an iPad 0.66 to 0.75) and the CP is centred: `findTealHpBar` (a run of teal at least 20% of the content
@@ -379,8 +381,9 @@ Reading:
   because the appraisal stamp and the team leader's head cover its ends; the green "LUCKY POKÉMON" lettering never holds a run that long),
   then `findFaintBar` (a fainted card: the empty track, a few units darker than the card above and below it, 50 to 62% of the way down, a run
   that ends inside 10 to 90% of the width and is 20 to 60% wide). A bar placed by either is trusted only when the HP text under it parses
-  (`damagedBar` in the analysis, as for a damaged bar). So the phone and iPad paths are the ones they were by construction: a frame outside
-  that shape never reaches the new searches and the damaged-bar search comes before them. A 16:9 iPhone held in portrait has the same shape
+  (`damagedBar` in the analysis, as for a damaged bar). The gate tests the content rectangle's shape, nothing more, and the damaged-bar search comes
+  before the new searches, so a frame outside that shape never reaches them. Measured in review: on 15,118 real phone and iPad frames across ten corpora the gate was reached
+  0 times and the readings were identical to main. A 16:9 iPhone held in portrait has the same shape
   as the 9:16 game and would take the new searches too; untested. On such a bar (`nineSixteenBar` in the analysis) the Lucky second look also
   accepts a name followed by a nickname ("Name ☆50", what a Lucky nicknamed card shows) under `nicknameFollowsName`: an exact match, the
   species at the START of the read, and nothing after it that is a species or a regional or Mega word. The constants and the values they
@@ -491,7 +494,7 @@ reader sees one frame in four and 21 Pokemon on screen for 1.2 s each are never 
 - On the 9:16 layout (the Duo) a card whose CP a tall sprite covers is not tried by the teal or fainted search (they need a centred CP, so that a screen that
   is not a card gets the reading it always had).
 - A fainted card in the 9:16 layout is found by `findFaintBar` on a best-effort basis: its track is only 9 to 12 under the card (and 4 under the row below it) on
-  the one recording it was measured on, with the thresholds at those minima (a threshold one higher loses every such frame), so it may read on some frames of a
+  the one recording it was measured on, with the thresholds at those minima (`faintSide` 5 loses all ten such frames, `faintDarker` 9 loses one), so it may read on some frames of a
   card and not others. It sits behind the HP-text guard and the 9:16 gate.
 - A damaged card in the 9:16 layout whose bar is yellow or red (roughly 20 to 50% HP and below) gets no bar from any search and comes out as "name not read":
   the damaged-bar search samples the card at 6 to 18% and 82 to 94% of the width, where the appraisal stamp and the team leader sit in this layout, and the

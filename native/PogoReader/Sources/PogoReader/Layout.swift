@@ -205,7 +205,8 @@ public func findHpBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
 
 /// The content rectangle's width over its height for the 9:16 game: 1144 x 2034 is 0.5625 (measured on the foldable's outer screen). A phone
 /// is about 0.46 (1320 x 2868 is 0.460) and an iPad 0.66 to 0.75, so 0.54 to 0.59 holds the 9:16 shape alone. The two 9:16 searches run
-/// only inside it (and only after the damaged-bar search found nothing), which leaves the phone and iPad paths as they were by construction.
+/// only inside it (and only after the damaged-bar search found nothing). The gate tests the content rectangle's shape and nothing more; measured in review,
+/// on 15,118 real phone and iPad frames across ten corpora it was reached 0 times and the readings were identical to main.
 /// A 16:9 iPhone held in portrait has the same shape and would take them too (untested).
 let nineSixteenAspect = 0.54...0.59
 
@@ -214,8 +215,9 @@ let nineSixteenAspect = 0.54...0.59
 /// on 174 frames of a folded recording read the way the reader reads them (scaled to 750 wide through 4:2:0), the interior of the bar
 /// (the middle 80% of the run) reads 53 to 55 / 163 to 164 / 146 to 148 on an ordinary card (green minus blue 15 to 18: `isGreen` needs
 /// more than 16, so it fails on most frames by a unit, which is the fault) and 42 to 44 / 144 to 145 / 144 to 146 on a Lucky card, where
-/// it sits lower (an extra line above it) and the blue is as high as the green. The ends of a run, where the bar blends into the card,
-/// reach green minus red 46 and blue minus green 10. A looser blue margin alone is not the fix (a Lucky bar is also covered at both
+/// it sits lower (an extra line above it) and the blue is as high as the green. In the interior green minus red is at least 98 and blue
+/// is at most 3 over green; at the ends of a run the bar blends into the card and passes through any limit, so the limits below (green over red by more than 40,
+/// blue at most 10 over green) are set for margin, not read off the corpus: the limit first set, 5, was reached at the ends of five ordinary frames' runs. A looser blue margin alone is not the fix (a Lucky bar is also covered at both
 /// ends, by the appraisal stamp and the team leader's head, so only its middle shows), so this describes the bar instead:
 ///  - a bar-like row holds one unbroken run of teal (`isBarTeal`: green more than 40 over red, blue no more than `tealBlueOver` (10) over
 ///    green; the interior measured 98 and 3) at least `tealRunMin` (20%) of the content width long, between 10% and 90% of the width.

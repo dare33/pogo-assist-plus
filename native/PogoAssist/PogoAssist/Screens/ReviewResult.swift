@@ -178,7 +178,7 @@ private struct ReviewHeader: View {
             }
             progress
             VStack(alignment: .leading, spacing: 10) {
-                stepOne(named: ctx.review.outcome.scan.rows.filter { !$0.name.isEmpty && $0.name != "(name not read)" }.count)
+                stepOne(named: ReviewFormat.namedRowCount(ctx.review.outcome.scan.rows))
                 stepTwo(toCheck)
                 stepThree
             }

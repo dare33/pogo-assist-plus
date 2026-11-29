@@ -49,7 +49,7 @@ public final class FrameProcessor {
     public private(set) var lastGeometry: FrameGeometry?
 
     private func noteGeometry(sourceWidth sw: Int, sourceHeight sh: Int, readWidth rw: Int) {
-        guard let r = reader.lastContentRect, rw > 0 else { lastGeometry = nil; return }
+        guard let r = reader.lastContentRect, rw > 0, r.w > 0, r.h > 0 else { lastGeometry = nil; return }   // `contentRect` answers a zero rectangle for no content
         let f = Double(sw) / Double(rw)
         func up(_ v: Int) -> Int { Int((Double(v) * f).rounded()) }
         lastGeometry = FrameGeometry(sourceWidth: sw, sourceHeight: sh, contentX: up(r.x), contentY: up(r.y), contentW: up(r.w), contentH: up(r.h))

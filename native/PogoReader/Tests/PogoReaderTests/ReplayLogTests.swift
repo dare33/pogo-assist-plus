@@ -223,4 +223,22 @@ final class ReplayLogTests: XCTestCase {
         XCTAssertTrue(r.flags.contains("unsupported-pixel-format"))
         XCTAssertNil(p.lastGeometry, "process")
     }
+
+    /// No content (an all-black frame) is no geometry: `contentRect` answers a zero rectangle for it, and a zero rectangle is not a rectangle found.
+    func testAnAllBlackFrameHasNoGeometry() throws {
+        var card = RGBAImage(width: 400, height: 800)
+        SyntheticScreen.draw(into: &card, SyntheticScreen.spec(frame: 0))
+        let p = FrameProcessor(textReader: NullTextReader(), names: names, targetWidth: nil)
+        _ = p.analyse(card, time: 0)
+        XCTAssertNotNil(p.lastGeometry)
+        var black = RGBAImage(width: 400, height: 800)
+        black.fill(Rect(x: 0, y: 0, w: 400, h: 800), (0, 0, 0))
+        _ = p.analyse(black, time: 1)
+        XCTAssertNil(p.lastGeometry, "RGBA")
+        _ = p.analyse(card, time: 2)
+        _ = p.analyse(try Pixel420Maker(fullRange: false).make(from: black), time: 3)
+        XCTAssertNil(p.lastGeometry, "pixel buffer")
+        var noter = GeometryNoter()
+        for k in 0..<5 { XCTAssertNil(noter.feed(p.lastGeometry, time: Double(k))) }
+    }
 }

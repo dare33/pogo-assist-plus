@@ -157,8 +157,7 @@ public final class FrameReader {
         // Fallbacks only with the CP centred (a frame the green search could not place and that has no settled CP text stays what
         // it was: no bar, or mid-swipe), each trusted only when the HP text under the bar parses. First the damaged-bar search, exactly
         // as before the 9:16 layout was known; only when it found nothing AND the content has the 9:16 game's shape do the 9:16
-        // layout's two searches run (`findTealHpBar`, then `findFaintBar` for a fainted card), so the phone and iPad paths are the
-        // ones they were by construction.
+        // layout's two searches run (`findTealHpBar`, then `findFaintBar` for a fainted card). The gate tests the content rectangle's shape only.
         if hpBar == nil, let c = cpText, c.centred {
             if let bar = findDamagedHpBar(img, rect) { hpBar = bar; damaged = true }
             else if nineSixteenAspect.contains(Double(rect.w) / Double(rect.h)), let bar = findTealHpBar(img, rect) ?? findFaintBar(img, rect) {
