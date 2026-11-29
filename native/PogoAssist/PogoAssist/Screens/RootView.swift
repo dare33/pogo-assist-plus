@@ -42,9 +42,11 @@ struct RootView: View {
             ZStack {
                 NavigationStack { BoxView(active: tab == .box).navigationDestination(isPresented: scanBinding(for: .box)) { ScanView().hidesTabBar() } }
                     .environment(\.railTabShown, tab == .box)
+                    .transformPreference(HidesTabBarKey.self) { $0 = HidesTabBarKey.contribution($0, tabShown: tab == .box) }
                     .opacity(tab == .box ? 1 : 0).allowsHitTesting(tab == .box).accessibilityHidden(tab != .box)
                 NavigationStack { HubView(active: tab == .next).navigationDestination(isPresented: scanBinding(for: .next)) { ScanView().hidesTabBar() } }
                     .environment(\.railTabShown, tab == .next)
+                    .transformPreference(HidesTabBarKey.self) { $0 = HidesTabBarKey.contribution($0, tabShown: tab == .next) }
                     .opacity(tab == .next ? 1 : 0).allowsHitTesting(tab == .next).accessibilityHidden(tab != .next)
             }
             .environment(\.wideLayout, WideLayout.lays(wide: wide, typeSize: typeSize))
@@ -69,10 +71,8 @@ struct RootView: View {
         // Before the theme and the model below (an overlay only sees what is applied outside it), so the controls drawn here get the accent and the `AppModel` the screens that built them would.
         .overlayPreferenceValue(RailKey.self) { entries in
             if railActive {
-                // The rail's navigation stays on pushed screens (the floating bar hides there), but not on the Scan screen while a scan is read or reviewed. A tab picked on the Scan screen
-                // closes it first: its stack is built from `scanOpen` and `tab`, so switching tabs under it would push it again on the other tab's stack.
+                // The rail's navigation stays on pushed screens too (the floating bar hides there). A tab picked on the Scan screen closes it first: its stack is built from `scanOpen` and `tab`, so switching tabs under it would push it again on the other tab's stack.
                 RailView(entries: entries, tab: Binding(get: { tab }, set: { if scanOpen { scanOpen = false }; tab = $0 }),
-                         showsNavigation: Rail.showsNavigation(scanOpen: scanOpen, live: model.live, reviewing: model.isReviewing),
                          scanDisabled: Rail.scanDisabled(boxProblem: model.boxProblem != nil, scanOpen: scanOpen),
                          statusBarMaxY: railStatusMaxY) { scanOpen = true }
             }
@@ -81,7 +81,7 @@ struct RootView: View {
         .environmentObject(model)
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
-            case .settings: SettingsView().environmentObject(model).environment(\.railActive, false).themeRoot()   // the sheet is attached outside .themeRoot() above, so it does not inherit the accent, help level and toast host; apply them here (the colour scheme follows the window); a sheet's screens keep their own buttons, as the rail only draws the root's
+            case .settings: SettingsView().environmentObject(model).themeRoot()   // the sheet is attached outside .themeRoot() above, so it does not inherit the accent, help level and toast host; apply them here (the colour scheme follows the window)
             case .screenshots: ScreenshotImportSheet().environmentObject(model)
             case .diagnostics:
                 ContentView(onLoadSample: { partial in

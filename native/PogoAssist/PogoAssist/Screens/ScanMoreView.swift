@@ -34,6 +34,7 @@ struct ScanMoreView: View {
         .navigationBarTitleDisplayMode(.inline)
         // On the Duo the bar's Back is not seen and the bar holds nothing else, so Back is drawn in the rail and the empty bar goes.
         .toolbar(railActive ? .hidden : .automatic, for: .navigationBar)
+        .railEscape { dismiss() }
         .overlay(alignment: .topLeading) {
             RailControls { IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() } } inline: { EmptyView() }
         }

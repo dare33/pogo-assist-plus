@@ -14,29 +14,39 @@ enum Rail {
     static let controlsTopWide: CGFloat = 124
     /// How far below the top of the window the page controls start: the floor for the layout (taller than wide is folded, wider than tall is open wide), or, when the
     /// window scene reports a status bar frame that ends lower than the floor less 8 pt, that bottom edge plus 8 pt. `statusBarMaxY` is nil when nothing was reported.
-    /// A frame that would push the controls past the middle of the window is a strip rather than the icons' block, so it is ignored.
-    static func controlsTop(width: CGFloat, height: CGFloat, statusBarMaxY: CGFloat?) -> CGFloat {
+    /// The reported value is used only if `minPageButtons` page buttons and the navigation still fit below it (`pageButtonsThatFit`): a frame that is a strip rather than
+    /// the icons' block, or a taller block than the screen has room for, would push the buttons into the navigation, so the floor is kept then.
+    static func controlsTop(width: CGFloat, height: CGFloat, statusBarMaxY: CGFloat?, bottomInset: CGFloat = 0) -> CGFloat {
         let floor = height > width ? controlsTopFolded : controlsTopWide
-        guard let reported = statusBarMaxY, reported + 8 <= height / 2 else { return floor }
-        return max(floor, reported + 8)
+        guard let reported = statusBarMaxY else { return floor }
+        let top = max(floor, reported + 8)
+        return pageButtonsThatFit(height: height, top: top, bottomInset: bottomInset) >= minPageButtons ? top : floor
     }
     /// The strip's width on the Duo simulator, used only if the window reports a trailing inset of 0 while the rail is active.
     static let fallbackWidth: CGFloat = 84
     /// A page button's circle and the gap between two, as the rail's headers lay them out (`IconButton`'s 44 pt target).
     static let pageButton: CGFloat = 44, pageButtonGap: CGFloat = 8
-    /// The least room under the navigation: the home indicator's inset when there is one, and enough that the Scan circle's edge is never at the screen's edge.
+    /// The least number of page buttons the rail keeps room for (the Pokémon page has three; four leaves one spare).
+    static let minPageButtons = 4
+    /// The rail's own column spacing: between the page buttons and the flexible gap, and between that gap and the navigation (`RailView`).
+    static let columnSpacing: CGFloat = 8
+    /// The least room under the navigation: the home indicator's inset when there is one, and enough that the last label is never at the screen's edge.
     static let navigationBottom: CGFloat = 20
-    /// The navigation block's height: two tabs (40 pt icon, 2 pt gap, about 14 pt label), the 64 pt Scan circle and the 10 pt gaps between the three.
-    static let navigationHeight: CGFloat = 2 * (40 + 2 + 14) + 64 + 2 * 10
-    /// How many page buttons fit between the top inset and the navigation.
+    /// The navigation's parts (`RailNavigation`): a tab is a 40 pt icon, a 2 pt gap and its label; Scan is a 64 pt circle; 10 pt between the three.
+    static let navigationSpacing: CGFloat = 10
+    static let tabIconHeight: CGFloat = 40, tabLabelGap: CGFloat = 2, scanCircle: CGFloat = 64
+    /// The tab label's line at the largest size the rail allows: 10 pt Figtree relative to body, with the rail's text size clamped at xxxLarge (23 pt body against 17 at the
+    /// default, so 13.5 pt, and a line of about 16.3 pt), rounded up.
+    static let tabLabelHeight: CGFloat = 17
+    /// The navigation block's height: two tabs, the Scan circle and the two gaps between the three.
+    static let navigationHeight: CGFloat = 2 * (tabIconHeight + tabLabelGap + tabLabelHeight) + scanCircle + 2 * navigationSpacing
+    /// How many page buttons fit below `top` in a window `height` high: the column is the top inset, the buttons, `columnSpacing` either side of the flexible gap,
+    /// the navigation and the bottom padding (the home indicator's inset, at least `navigationBottom`).
     static func pageButtonsThatFit(height: CGFloat, top: CGFloat, bottomInset: CGFloat) -> Int {
-        let free = height - top - max(bottomInset, navigationBottom) - navigationHeight
+        let free = height - top - 2 * columnSpacing - navigationHeight - max(bottomInset, navigationBottom)
         guard free >= pageButton else { return 0 }
         return Int((free + pageButtonGap) / (pageButton + pageButtonGap))
     }
-    /// The rail's navigation shows whenever the rail does, on pushed screens too, except on the Scan screen while a scan is being read or reviewed: leaving then would
-    /// switch the screen under a running read (the system Back is still there to leave it).
-    static func showsNavigation(scanOpen: Bool, live: Bool, reviewing: Bool) -> Bool { !(scanOpen && (live || reviewing)) }
     /// The Scan circle is inert when the box has a problem and on the Scan screen itself.
     static func scanDisabled(boxProblem: Bool, scanOpen: Bool) -> Bool { boxProblem || scanOpen }
     /// Room a screen leaves at its bottom for the floating tab bar; none when the navigation is in the rail instead.
@@ -167,7 +177,6 @@ extension RailControls {
 struct RailView: View {
     let entries: [RailEntry]
     @Binding var tab: AppTab
-    var showsNavigation: Bool
     var scanDisabled: Bool
     /// Where the system's status icons end (`RailReader`), nil when it reported nothing.
     var statusBarMaxY: CGFloat?
@@ -176,15 +185,14 @@ struct RailView: View {
     var body: some View {
         GeometryReader { g in
             let width = g.safeAreaInsets.trailing > 0 ? g.safeAreaInsets.trailing : Rail.fallbackWidth
-            VStack(spacing: 8) {
+            let bottom = max(g.safeAreaInsets.bottom, Rail.navigationBottom)
+            VStack(spacing: Rail.columnSpacing) {
                 // Page controls first, so VoiceOver reads them before the navigation.
                 VStack(spacing: Rail.pageButtonGap) { ForEach(Array(RailEntries.visible(entries).enumerated()), id: \.offset) { $0.element.view } }
-                    .padding(.top, Rail.controlsTop(width: g.size.width, height: g.size.height, statusBarMaxY: statusBarMaxY))
+                    .padding(.top, Rail.controlsTop(width: g.size.width, height: g.size.height, statusBarMaxY: statusBarMaxY, bottomInset: bottom))
                 Spacer(minLength: 0)
-                if showsNavigation {
-                    RailNavigation(tab: $tab, scanDisabled: scanDisabled, onScan: onScan)
-                        .padding(.bottom, max(g.safeAreaInsets.bottom, Rail.navigationBottom))
-                }
+                RailNavigation(tab: $tab, scanDisabled: scanDisabled, onScan: onScan)
+                    .padding(.bottom, bottom)
             }
             .frame(width: width)
             .frame(maxHeight: .infinity)
@@ -204,7 +212,7 @@ struct RailNavigation: View {
     @Environment(\.accent) private var accent
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: Rail.navigationSpacing) {
             tabButton("My Pokémon", "square.grid.2x2", .box, identifier: "tab-box")
             tabButton("Pogo Hub", "line.3.horizontal", .next, identifier: "tab-next")
             scanButton
@@ -214,9 +222,9 @@ struct RailNavigation: View {
     private func tabButton(_ title: String, _ symbol: String, _ target: AppTab, identifier: String) -> some View {
         let on = tab == target
         return Button { tab = target } label: {
-            VStack(spacing: 2) {
+            VStack(spacing: Rail.tabLabelGap) {
                 Image(systemName: symbol).font(.figtree(18, .bold)).accessibilityHidden(true)
-                    .frame(width: 52, height: 40)
+                    .frame(width: 52, height: Rail.tabIconHeight)
                     .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(on ? accent.tint : Theme.surface))
                 // At 10 pt "My Pokémon" fits the 84 pt strip with a little shrink; it never truncates to a stub.
                 Text(title).font(.figtree(10, .bold)).lineLimit(1).minimumScaleFactor(0.7)
@@ -235,7 +243,7 @@ struct RailNavigation: View {
         Button(action: onScan) {
             ScanMark().frame(width: 52, height: 52)
                 .foregroundStyle(accent.markInk)
-                .frame(width: 64, height: 64)
+                .frame(width: Rail.scanCircle, height: Rail.scanCircle)
                 .background(Circle().fill(accent.solid))
                 .opacity(scanDisabled ? 0.45 : 1)
                 .contentShape(Circle())
@@ -244,4 +252,9 @@ struct RailNavigation: View {
         .disabled(scanDisabled)
         .accessibilityLabel("Scan")
     }
+}
+
+extension View {
+    /// The VoiceOver escape gesture (two-finger Z) leaves a pushed screen whose system Back is hidden for the rail. It does what the system's own escape does on a pushed screen.
+    func railEscape(_ dismiss: @escaping () -> Void) -> some View { accessibilityAction(.escape) { dismiss() } }
 }

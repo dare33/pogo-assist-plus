@@ -22,6 +22,7 @@ struct SetupStepView: View {
         .navigationBarTitleDisplayMode(.inline)
         // On the Duo the bar's Back is not seen: it is drawn in the rail (the "Step N of 6" title stays in the bar).
         .navigationBarBackButtonHidden(railActive)
+        .railEscape { dismiss() }
         .overlay(alignment: .topLeading) {
             RailControls { IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() } } inline: { EmptyView() }
         }

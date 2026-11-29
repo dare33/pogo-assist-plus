@@ -144,6 +144,7 @@ struct ScanView: View {
         .navigationBarTitleDisplayMode(.inline)
         // On the Duo the system bar's Back and "?" are not seen, so they are drawn in the rail (the account pill stays in the bar).
         .navigationBarBackButtonHidden(railActive)
+        .railEscape { dismiss() }
         .overlay(alignment: .topLeading) {
             RailControls {
                 IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() }
