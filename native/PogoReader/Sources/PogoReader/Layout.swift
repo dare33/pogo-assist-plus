@@ -203,6 +203,122 @@ public func findHpBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
     return best?.bar
 }
 
+/// The HP bar of the 9:16 appraisal layout (Pokémon GO run in a 9:16 frame on a screen it is not built for, so it is
+/// left-aligned in a wider frame), which `findHpBar`'s green test rejects. There the appraisal's blue gradient covers the
+/// card lower down and tints the bar: measured on a folded recording (1398 x 2034, scaled to 750 wide), the bar reads
+/// about 41/159/141 mid-card and 30/140/138 on a Lucky card, where it sits lower (an extra line above it), so green
+/// minus blue is 18 down to 1 against the 16 `isGreen` needs. A looser blue margin alone is not the fix (the Lucky bar is
+/// also covered at both ends, by the appraisal stamp and the team leader's head, so only its middle shows), so this
+/// describes the bar instead of loosening the colour broadly:
+///  - a bar-like row holds one unbroken run of teal (`isBarTeal`: green 40 over red, blue no more than 5 over green) at
+///    least `tealRunMin` (20%) of the content width long, between 10% and 90% of the width. The bar's visible middle
+///    measured 36% of the width on the Lucky card and 50% on an ordinary one; the "LUCKY POKÉMON" lettering, a type icon
+///    or a green sprite never holds a run of 20% (a letter's stroke is under 2%);
+///  - the rows form a band `barHeightRange` tall (0.4 to 1.1% of the content height; the bar measured 0.7%), in the
+///    34 to 66% window `findHpBar` searches (the bar measured 55 to 58%);
+///  - the run starts 16 to 36% in from the left edge (`barLeftRange`: 25% uncovered, 27% where the stamp covers its end)
+///    and is centred between 38 and 62% of the width (46% when only the middle shows). The widest band wins.
+/// Tried only when `findHpBar` found nothing and the CP text is centred, and trusted only when the HP text under it
+/// parses (`FrameReader.complete`, as for the damaged-bar fallback), so any other screen reads as it did before.
+let tealRunMin = 0.20, tealCentreRange = 0.38...0.62
+
+@inline(__always) private func isBarTeal(_ d: UnsafeBufferPointer<UInt8>, _ i: Int) -> Bool {
+    let r = Int(d[i]), g = Int(d[i + 1]), b = Int(d[i + 2])
+    return g > r + 40 && b <= g + 5 && g > 100
+}
+
+func findTealHpBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
+    let width = img.width, rh = Double(rect.h), rw = Double(rect.w)
+    let ya = jsRound(Double(rect.y) + 0.34 * rh), yb = min(img.height, jsRound(Double(rect.y) + 0.66 * rh))
+    let xa = rect.x + jsRound(0.10 * rw), xb = rect.x + jsRound(0.90 * rw)
+    guard yb > ya, xb > xa else { return nil }
+    let need = Int(tealRunMin * rw)
+    // For each row, the longest unbroken teal run (start, end) or nil.
+    var runs = [(a: Int, b: Int)?]()
+    runs.reserveCapacity(yb - ya)
+    img.bytes.withUnsafeBufferPointer { d in
+        for y in ya..<yb {
+            var best = (a: 0, b: 0), start = -1
+            for x in xa...xb {
+                if x < xb, isBarTeal(d, (y * width + x) * 4) { if start < 0 { start = x }; continue }
+                if start >= 0 { if x - start > best.b - best.a { best = (start, x) }; start = -1 }
+            }
+            runs.append(best.b - best.a >= need ? best : nil)
+        }
+    }
+    var found: HpBar? = nil
+    var i = 0
+    while i < runs.count {
+        guard runs[i] != nil else { i += 1; continue }
+        var j = i
+        while j < runs.count, runs[j] != nil { j += 1 }
+        defer { i = j }
+        guard barHeightRange.contains(Double(j - i) / rh), let mid = runs[(i + j) / 2] else { continue }
+        let left = Double(mid.a - rect.x) / rw, centre = Double(mid.a + mid.b) / 2 / rw - Double(rect.x) / rw
+        guard barLeftRange.contains(left), tealCentreRange.contains(centre) else { continue }
+        if found == nil || mid.b - mid.a > found!.x1 - found!.x0 { found = HpBar(y0: ya + i, y1: ya + j, x0: mid.a, x1: mid.b) }
+    }
+    return found
+}
+
+/// A fainted Pokémon (0 / N HP) in the 9:16 layout has no green and no red: the bar is an empty track a few units darker than the
+/// card around it, and `findDamagedHpBar` cannot see it there because it compares the track with the card at 6 to 18% and 82 to 94%
+/// of the width, where this layout has the appraisal stamp (orange) and the team leader's head. Measured on a folded recording, the
+/// track reads about 110/155/174 on a card of 132/172/190 above it and 119/164/184 below it (an ordinary card), and 88/138/162 on
+/// one of 106/156/178 above and 94/146/172 below (a Lucky card, where the track is barely there): the card is a vertical gradient,
+/// so the test is against the MEAN of the rows `bandStep` above and below, which a straight gradient cancels, and the track is
+/// darker than that mean by 12 to 16 on every channel (`faintDarker`, 8, is the threshold) and than each of the two rows by at least `faintSide` (4;
+/// measured 6 to 10 at the weaker one, the row on the side the gradient darkens towards), which a step edge (the edge of a pill or a panel) does not satisfy. The rest is `findTealHpBar`'s shape
+/// (a run of 20% of the width, a band 0.4 to 1.1% tall, 16 to 36% in from the left, centred between 38 and 62%) and, as there, the
+/// caller trusts it only when the HP text under it parses. The track is searched only 50 to 62% of the way down (it measured 55% on an
+/// ordinary card and 58% on a Lucky one): higher up, a sprite's edges make the same kind of band. Tried only after the teal search and the damaged-bar search failed.
+let faintDarker = 8, faintSide = 4, bandStepFraction = 0.009, faintYRange = 0.50...0.62
+
+func findFaintBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
+    let width = img.width, rh = Double(rect.h), rw = Double(rect.w)
+    let ya = jsRound(Double(rect.y) + faintYRange.lowerBound * rh), yb = min(img.height, jsRound(Double(rect.y) + faintYRange.upperBound * rh))
+    let xa = rect.x + jsRound(0.25 * rw), xb = rect.x + jsRound(0.75 * rw)
+    let k = max(3, jsRound(bandStepFraction * rh))
+    guard yb > ya, xb > xa, ya - k >= 0, yb + k <= img.height else { return nil }
+    let need = Int(tealRunMin * rw)
+    var runs = [(a: Int, b: Int)?]()
+    runs.reserveCapacity(yb - ya)
+    img.bytes.withUnsafeBufferPointer { d in
+        for y in ya..<yb {
+            var best = (a: 0, b: 0), start = -1
+            let up = ((y - k) * width) * 4, mid = (y * width) * 4, down = ((y + k) * width) * 4
+            for x in xa...xb {
+                var on = false
+                if x < xb {
+                    on = true
+                    for c in 0..<3 {
+                        let i = x * 4 + c, m = Int(d[mid + i])
+                        // Darker than the mean of the rows above and below by `faintDarker`, and than EACH of them by `faintSide`: a step edge
+                        // (the edge of a pill or a panel) is darker than the rows on its bright side only, and a thin line is darker than both.
+                        if Int(d[up + i]) + Int(d[down + i]) - 2 * m < 2 * faintDarker || Int(d[up + i]) - m < faintSide || Int(d[down + i]) - m < faintSide { on = false; break }
+                    }
+                }
+                if on { if start < 0 { start = x }; continue }
+                if start >= 0 { if x - start > best.b - best.a { best = (start, x) }; start = -1 }
+            }
+            runs.append(best.b - best.a >= need ? best : nil)
+        }
+    }
+    var found: HpBar? = nil
+    var i = 0
+    while i < runs.count {
+        guard runs[i] != nil else { i += 1; continue }
+        var j = i
+        while j < runs.count, runs[j] != nil { j += 1 }
+        defer { i = j }
+        guard barHeightRange.contains(Double(j - i) / rh), let mid = runs[(i + j) / 2] else { continue }
+        let left = Double(mid.a - rect.x) / rw, centre = Double(mid.a + mid.b) / 2 / rw - Double(rect.x) / rw
+        guard barLeftRange.contains(left), tealCentreRange.contains(centre) else { continue }
+        if found == nil || mid.b - mid.a > found!.x1 - found!.x0 { found = HpBar(y0: ya + i, y1: ya + j, x0: mid.a, x1: mid.b) }
+    }
+    return found
+}
+
 /// A damaged or fainted Pokémon's HP bar has little or no green (a short red fill in front of a grey
 /// track, or the empty track alone; run17's first card, Rayquaza 19 / 190 HP, was read without name or
 /// HP), so `findHpBar`'s colour test never sees it. This fallback is tried only when the green search

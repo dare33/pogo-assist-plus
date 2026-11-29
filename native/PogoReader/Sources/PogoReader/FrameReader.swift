@@ -17,10 +17,13 @@ public struct FrameAnalysis: Codable, Equatable {
     /// The CP text is there but no HP bar (a special-background or buddy card, a bar the colour test
     /// misses): only the CP can be read, and the Pokémon is listed unnamed rather than lost.
     public var cpOnly = false
-    /// The HP bar was placed by `findDamagedHpBar` (a damaged or fainted card), not by its green: the
+    /// The HP bar was placed by `findTealHpBar` (the 9:16 layout) or `findDamagedHpBar` (a damaged or fainted card), not by its green: the
     /// frame counts as a card only if the HP text under it parses (`complete`), else it is a CP-only
     /// frame flagged `no-hp-bar`, exactly as it was before the fallback existed. nil = no.
     public var damagedBar: Bool?
+    /// The bar was placed by `findTealHpBar` or `findFaintBar` (the 9:16 layout). Also sets `damagedBar`, so the HP text must parse; this one only
+    /// says which fallback it was, for the Lucky name read (`complete`). nil = no.
+    public var nineSixteenBar: Bool?
     /// Round 31: a candidate stationed card (no CP text, no HP bar, a RECALL button where one is drawn); `crops.line` holds the
     /// "At <place>" line, and `complete` confirms the card from the name and that line. nil = no. The flags stay `no-cp-text`
     /// until it is confirmed, so an unconfirmed candidate reads exactly as it did before the stationed card was known.
@@ -144,10 +147,15 @@ public final class FrameReader {
         guard rect.w > 0, rect.h > 0 else { a.flags.append("no-cp-text"); return (a, nil) }
         let cpText = findCpText(img, rect)
         var hpBar = findHpBar(img, rect)
-        var damaged = false
+        var damaged = false, teal = false
         // Only with the CP centred: a frame the green search could not place and that has no settled CP text
         // stays what it was (no bar, or mid-swipe).
-        if hpBar == nil, let c = cpText, c.centred, let bar = findDamagedHpBar(img, rect) { hpBar = bar; damaged = true }
+        // Two fallbacks, each only with the CP centred, each trusted only when the HP text under the bar parses: the 9:16
+        // layout's teal bar (`findTealHpBar`, or `findFaintBar` for a fainted card there), then a damaged or fainted bar.
+        if hpBar == nil, let c = cpText, c.centred {
+            if let bar = findTealHpBar(img, rect) ?? findFaintBar(img, rect) { hpBar = bar; damaged = true; teal = true }
+            else if let bar = findDamagedHpBar(img, rect) { hpBar = bar; damaged = true }
+        }
         let regions = regionsFrom(rect, cpText, hpBar, cpPadding: cpPadding, cpIncludesPrefix: cpIncludesPrefix)
         guard let bar = hpBar, let nameRegion = regions.name, let hpRegion = regions.hp, let panel = regions.panelSearch else {
             a.flags.append(cpText == nil ? "no-cp-text" : "no-hp-bar")
@@ -193,6 +201,7 @@ public final class FrameReader {
         a.needsText = true
         a.hasCpText = cpText != nil
         if damaged { a.damagedBar = true }
+        if teal { a.nineSixteenBar = true }
         var up = nameRegion
         up.y -= Tuning.luckyLineOffset * Double(rect.h)
         a.cpRect = cpText != nil ? regions.cp : nil; a.nameRect = nameRegion; a.hpRect = hpRegion
@@ -244,7 +253,8 @@ public final class FrameReader {
         // counts there.
         if nameRead.match == nil {
             let lucky = readName(crops.nameUp)
-            if let m = lucky.match, lucky.confidence >= Tuning.luckyNameConfidence, m.distance == 0, m.whole, m.text.count >= 4 {
+            // On a 9:16 frame (`nineSixteenBar`) a nickname after the name (a Lucky card shows "Name ☆50") does not stop the match.
+            if let m = lucky.match, lucky.confidence >= Tuning.luckyNameConfidence, m.distance == 0, m.whole || a.nineSixteenBar == true, m.text.count >= 4 {
                 nameRead = lucky
                 out.sharpness = a.sharpnessUp
             }
