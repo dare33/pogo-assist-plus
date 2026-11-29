@@ -25,24 +25,30 @@ public enum TapCommandCheck {
     }
 
     /// The records the player's "I've done that" clears: the ones the warning flags, with one limit. `voice` holds each account's tap pace records whose screen
-    /// is not `current` (or was not recorded). `sets` holds the accounts whose TAP set record is for another screen, but ONLY when this phone's set exists as far as
-    /// the app knows (some account has a set record that is not flagged: a swipe set, or a tap set made for `current`). The set shares its spoken names and
-    /// identifiers with the set for this phone, so importing that replaces the old one; without such a record nothing says the old one is gone, and it stays.
+    /// is not `current` (or was not recorded). `sets` holds the accounts whose TAP set record is for another screen, but ONLY when something has been made on this
+    /// phone since: some account has a set record that is not flagged (a swipe set, or a tap set made for `current`) and is dated LATER than the newest flagged
+    /// tap set. A record of the same date or older may be one a restore carried over, so it proves nothing. The set shares its spoken names and identifiers with the
+    /// set for this phone, so importing that replaces the old one; without a newer record nothing says the old one is gone, and it stays flagged.
     /// Swipe records and records for `current` are never listed.
     /// Limit: this is judged against the screen label at the moment the player confirms, and it assumes a device has one checked screen. Before a second
     /// posture or orientation of the same device is added to `checkedScreens`, records need to carry more than one screen, or clearing would drop a set that is
     /// valid in the other posture.
-    public static func recordsToClear(voice: [String: [(pace: VoiceCommandFile.Pace, screen: String?)]], sets: [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]],
+    public static func recordsToClear(voice: [String: [(pace: VoiceCommandFile.Pace, screen: String?)]], sets: [String: [(kind: VoiceCommandFile.SetKind, screen: String?, date: Date)]],
                                       current: String) -> (voice: [(account: String, pace: VoiceCommandFile.Pace)], sets: [String]) {
         let paces = voice.keys.sorted().flatMap { account in
             voice[account]!.filter { $0.pace.isTap && $0.screen != current }.map { (account: account, pace: $0.pace) }
         }
-        let thisPhoneHasASet = sets.values.joined().contains { $0.kind == .swipe || $0.screen == current }
-        let accounts = thisPhoneHasASet ? sets.keys.sorted().filter { account in sets[account]!.contains { $0.kind == .tap && $0.screen != current } } : []
+        func flagged(_ r: (kind: VoiceCommandFile.SetKind, screen: String?, date: Date)) -> Bool { r.kind == .tap && r.screen != current }
+        var newestFlagged: Date?
+        for r in sets.values.joined() where flagged(r) { newestFlagged = max(newestFlagged ?? r.date, r.date) }
+        var accounts = [String]()
+        if let newestFlagged, sets.values.joined().contains(where: { !flagged($0) && $0.date > newestFlagged }) {
+            accounts = sets.keys.sorted().filter { account in sets[account]!.contains(where: flagged) }
+        }
         return (paces, accounts)
     }
 
-    /// The distinct screens the flagged records were made for (nil for a record with none), in a fixed order: the same records `recordsToClear` lists.
+    /// The distinct screens the flagged records were made for (nil for a record with none), in a fixed order. It covers every record the warning flags, including an old tap set that `recordsToClear` leaves alone for want of a newer set, so it names the screens the warning is about.
     public static func flaggedScreens(voice: [String: [(pace: VoiceCommandFile.Pace, screen: String?)]], sets: [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]],
                                       current: String) -> [String?] {
         var all = [String?]()
@@ -59,12 +65,13 @@ public enum TapCommandCheck {
         let words = label.split(separator: " ", omittingEmptySubsequences: false).map(String.init)
         guard words.count == 2, ["iPhone", "iPad"].contains(words[1]) else { return nil }
         let dims = words[0].split(separator: "x", omittingEmptySubsequences: false).map(String.init)
-        guard dims.count == 2, dims.allSatisfy({ !$0.isEmpty && $0.allSatisfy { ("0"..."9").contains($0) } }) else { return nil }
+        guard dims.count == 2, dims.allSatisfy({ !$0.isEmpty && $0.allSatisfy { $0.isASCII && $0.isNumber } }) else { return nil }
         return ("\(dims[0]) x \(dims[1])", words[1])
     }
 
     private static func list(_ names: [String]) -> String { names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last! }
     private static func singles(_ paces: [VoiceCommandFile.Pace]) -> [String] { paces.map { "\"\($0.commandName)\"" } }
+    private static func gestures(_ paces: [VoiceCommandFile.Pace]) -> [String] { paces.map { "\"\($0.gestureName)\"" } }
     /// The old set, named so it is not mistaken for the set made for this phone, which uses the same phrases.
     private static let oldSet = "the old tap set (\"Pogo scan \(VoiceCommandFile.setSizes.first!)\" to \"Pogo scan \(VoiceCommandFile.setSizes.last!)\")"
 
@@ -81,8 +88,10 @@ public enum TapCommandCheck {
     public static func deletedConfirmation(for paces: [VoiceCommandFile.Pace], set: Bool = false) -> String? {
         guard !paces.isEmpty || set else { return nil }
         var text = "Pogo Assist cannot see Voice Control, so it is taking your word."
-        if !paces.isEmpty { text += " Confirm only if \(list(singles(paces))) no longer \(paces.count > 1 ? "appear" : "appears") in Settings > Accessibility > Voice Control > Commands." }
-        if set { text += " Confirm only if you have imported the commands made on this phone since the old ones." }
+        var conditions = [String]()
+        if !paces.isEmpty { conditions.append("\(list(singles(paces) + gestures(paces))) no longer appear in Settings > Accessibility > Voice Control > Commands") }
+        if set { conditions.append("you have imported the commands made on this phone since the old ones") }
+        text += " Confirm only if " + conditions.joined(separator: ", and ") + "."
         return text
     }
 
@@ -102,7 +111,10 @@ public enum TapCommandCheck {
             made = "\(these) made for another screen, \(there.size): \(list(names)). This screen is \(here.size)."
         }
         var remedy = [String]()
-        if !paces.isEmpty { remedy.append("Delete \(list(singles(paces))) in Settings > Accessibility > Voice Control > Commands.") }
+        if !paces.isEmpty {
+            let spoken = list(singles(paces)), taps = list(gestures(paces))
+            remedy.append("Delete \(spoken) and \(paces.count > 1 ? "their gestures" : "its gesture") \(taps) in Settings > Accessibility > Voice Control > Commands. Leave \"Pogo scan \(VoiceCommandFile.setSizes.first!)\" and the other numbered commands.")
+        }
         if set { remedy.append("Get the commands on this phone (Get ready to scan, step 2) and import them: they replace the old set.") }
         else { remedy.append("The commands for this phone come from Get ready to scan, step 2.") }
         return "\(made) Do not say \(them) on this screen: the taps are placed for the other screen and can press a button in the game. \(remedy.joined(separator: " "))"

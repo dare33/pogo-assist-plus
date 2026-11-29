@@ -427,7 +427,7 @@ final class AppModel: ObservableObject {
     @Published var setRecord: SetRecord?
     /// The records of every account on this phone, read from UserDefaults when they change (not on every render).
     private var deviceVoiceCache = [String: [(pace: VoiceCommandFile.Pace, screen: String?)]]()
-    private var deviceSetCache = [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]]()
+    private var deviceSetCache = [String: [(kind: VoiceCommandFile.SetKind, screen: String?, date: Date)]]()
     private func refreshDeviceRecords() { deviceVoiceCache = Self.deviceVoiceRecords(); deviceSetCache = Self.deviceSetRecords() }
 
     /// Tap on a checked screen, swipe elsewhere: the set's kind, and the pace every command of it pages at (the hint the reader gets).
@@ -495,11 +495,13 @@ final class AppModel: ObservableObject {
         return all
     }
     /// Every account's set record, with the selected account's as shown.
-    private var allSetRecords: [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]] {
+    private var allSetRecords: [String: [(kind: VoiceCommandFile.SetKind, screen: String?, date: Date)]] {
         var all = deviceSetCache
-        if let r = setRecord { all[account ?? "", default: []].append((kind: r.kind, screen: r.screen)) }
+        if let r = setRecord { all[account ?? "", default: []].append((kind: r.kind, screen: r.screen, date: r.date)) }
         return all
     }
+    /// The same without the dates, for the checks that do not need them.
+    private var allSetKinds: [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]] { allSetRecords.mapValues { $0.map { (kind: $0.kind, screen: $0.screen) } } }
 
     /// The voice records of every account on this device (Voice Control's commands are device-wide), from the stored keys `voiceLast.<account>.<pace>`.
     static func deviceVoiceRecords() -> [String: [(pace: VoiceCommandFile.Pace, screen: String?)]] {
@@ -514,11 +516,11 @@ final class AppModel: ObservableObject {
     }
     /// A TAP set made for another screen, on any account of this device.
     var tapSetOnOtherScreen: Bool {
-        TapCommandCheck.setOnOtherScreens(records: allSetRecords.values.flatMap { $0 }, current: screenLabel)
+        TapCommandCheck.setOnOtherScreens(records: allSetKinds.values.flatMap { $0 }, current: screenLabel)
     }
     var tapCommandWarning: String? {
         TapCommandCheck.warning(for: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen,
-                                screens: TapCommandCheck.flaggedScreens(voice: allVoiceRecords, sets: allSetRecords, current: screenLabel), current: screenLabel)
+                                screens: TapCommandCheck.flaggedScreens(voice: allVoiceRecords, sets: allSetKinds, current: screenLabel), current: screenLabel)
     }
     /// What "I've done that" would forget: the flagged records, and an old tap set only once this phone's set exists (`TapCommandCheck.recordsToClear`).
     private var tapRecordsToClear: (voice: [(account: String, pace: VoiceCommandFile.Pace)], sets: [String]) {
@@ -547,11 +549,11 @@ final class AppModel: ObservableObject {
     }
 
     /// The set records of every account on this device, from the stored keys `voiceSet.<account>`.
-    static func deviceSetRecords() -> [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]] {
-        var out = [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]]()
+    static func deviceSetRecords() -> [String: [(kind: VoiceCommandFile.SetKind, screen: String?, date: Date)]] {
+        var out = [String: [(kind: VoiceCommandFile.SetKind, screen: String?, date: Date)]]()
         for (key, value) in UserDefaults.standard.dictionaryRepresentation() where key.hasPrefix(Keys.set) {
             guard let data = value as? Data, let rec = try? JSONDecoder().decode(SetRecord.self, from: data) else { continue }
-            out[String(key.dropFirst(Keys.set.count)), default: []].append((kind: rec.kind, screen: rec.screen))
+            out[String(key.dropFirst(Keys.set.count)), default: []].append((kind: rec.kind, screen: rec.screen, date: rec.date))
         }
         return out
     }

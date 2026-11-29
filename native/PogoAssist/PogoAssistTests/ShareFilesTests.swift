@@ -214,8 +214,9 @@ final class ScreenInjectionTests: XCTestCase {
         let record = AppModel.VoiceRecord(storageCount: 100, covers: 100, pace: pace, date: Date(), screen: screen)
         UserDefaults.standard.set(try JSONEncoder().encode(record), forKey: "voiceLast.\(account).\(pace.rawValue)")
     }
-    private func store(set account: String, _ kind: VoiceCommandFile.SetKind, screen: String?) throws {
-        UserDefaults.standard.set(try JSONEncoder().encode(AppModel.SetRecord(kind: kind, date: Date(), screen: screen)), forKey: "voiceSet.\(account)")
+    private let older = Date(timeIntervalSince1970: 1_000_000), newer = Date(timeIntervalSince1970: 2_000_000)
+    private func store(set account: String, _ kind: VoiceCommandFile.SetKind, screen: String?, date: Date? = nil) throws {
+        UserDefaults.standard.set(try JSONEncoder().encode(AppModel.SetRecord(kind: kind, date: date ?? Date(), screen: screen)), forKey: "voiceSet.\(account)")
     }
     private func has(_ key: String) -> Bool { UserDefaults.standard.data(forKey: key) != nil }
 
@@ -233,8 +234,8 @@ final class ScreenInjectionTests: XCTestCase {
         try store(voice: "scanfix-b", .tapFast, screen: "440x956 iPhone")
         try store(voice: "scanfix-b", .tapNormal, screen: "669x951 iPhone")   // made for this screen: stays
         try store(voice: "scanfix-b", .swipeNormal, screen: nil)
-        try store(set: "scanfix-a", .tap, screen: "440x956 iPhone")
-        try store(set: "scanfix-b", .swipe, screen: "669x951 iPhone")
+        try store(set: "scanfix-a", .tap, screen: "440x956 iPhone", date: older)
+        try store(set: "scanfix-b", .swipe, screen: "669x951 iPhone", date: newer)
         let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
         model.account = "scanfix-a"; model.loadVoiceRecord()
         XCTAssertFalse(model.tapAvailable)
@@ -258,8 +259,8 @@ final class ScreenInjectionTests: XCTestCase {
     /// Account A holds this phone's (swipe) set, B an old tap set: clearing B's leaves A's, and the set still counts as made.
     @MainActor func testClearingAnOldTapSetKeepsThisPhonesSetAndTheSetupStep() throws {
         clearStoredVoiceRecords()
-        try store(set: "scanfix-a", .swipe, screen: "669x951 iPhone")
-        try store(set: "scanfix-b", .tap, screen: "440x956 iPhone")
+        try store(set: "scanfix-a", .swipe, screen: "669x951 iPhone", date: newer)
+        try store(set: "scanfix-b", .tap, screen: "440x956 iPhone", date: older)
         let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
         model.account = "scanfix-a"; model.loadVoiceRecord()
         XCTAssertTrue(model.tapSetOnOtherScreen); XCTAssertNotNil(model.tapCommandWarning); XCTAssertTrue(model.commandSetMade)
@@ -282,6 +283,27 @@ final class ScreenInjectionTests: XCTestCase {
         model.forgetTapCommandsOnOtherScreens()
         XCTAssertTrue(has("voiceSet.scanfix-b"))
         XCTAssertNotNil(model.tapCommandWarning)
+    }
+
+    /// A swipe set older than the old tap set (a restore carried it over) proves nothing was made on this phone: the single is cleared, the set stays
+    /// flagged, and with only the set left there is no action.
+    @MainActor func testASingleIsClearedButAnOldTapSetWithNoNewerSetStaysFlagged() throws {
+        clearStoredVoiceRecords()
+        try store(voice: "scanfix-a", .tapFast, screen: "440x956 iPhone")
+        try store(set: "scanfix-a", .tap, screen: "440x956 iPhone", date: newer)
+        try store(set: "scanfix-b", .swipe, screen: "669x951 iPhone", date: older)
+        let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
+        model.account = "scanfix-a"; model.loadVoiceRecord()
+        XCTAssertTrue(model.tapDoneAvailable)
+        let before = try XCTUnwrap(model.tapDoneQuestion)
+        XCTAssertTrue(before.contains("\"Pogo fast scan\" and \"Silver compass\"") && !before.contains("imported the commands"), "the question covers only the single")
+        model.forgetTapCommandsOnOtherScreens()
+        XCTAssertFalse(has("voiceLast.scanfix-a.tapFast"))
+        XCTAssertTrue(has("voiceSet.scanfix-a") && has("voiceSet.scanfix-b"))
+        let warning = try XCTUnwrap(model.tapCommandWarning)
+        XCTAssertTrue(warning.contains("the old tap set") && !warning.contains("Delete") && warning.contains("they replace the old set"))
+        XCTAssertFalse(model.tapDoneAvailable, "only the set is flagged and nothing newer exists")
+        XCTAssertNil(model.tapDoneQuestion)
     }
 
     /// With no warning there is nothing to clear: a tap record made for this screen stays, whatever is pressed.
