@@ -178,7 +178,7 @@ private struct ReviewHeader: View {
             }
             progress
             VStack(alignment: .leading, spacing: 10) {
-                stepOne(read: read)
+                stepOne(named: ctx.review.outcome.scan.rows.filter { !$0.name.isEmpty && $0.name != "(name not read)" }.count)
                 stepTwo(toCheck)
                 stepThree
             }
@@ -207,11 +207,12 @@ private struct ReviewHeader: View {
         .accessibilityLabel("Answered \(ctx.answered) of \(ctx.total)")
     }
 
-    private func stepOne(read: Int) -> some View {
+    /// `named` is the number of rows that have a Pokémon's name: a card whose name could not be read is not a Pokémon read.
+    private func stepOne(named: Int) -> some View {
         HStack(spacing: 12) {
             Text("1").font(.figtree(15, .heavy)).foregroundStyle(accent.onSolid)
                 .frame(width: bigCircle, height: bigCircle).background(Circle().fill(accent.solid)).accessibilityHidden(true)
-            Text(ReviewFormat.stepOneTitle(questions: ctx.total, pokemonRead: read)).paText(.button).foregroundStyle(Theme.ink)
+            Text(ReviewFormat.stepOneTitle(questions: ctx.total, namedRows: named)).paText(.button).foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if ctx.total > 0 { Text("\(ctx.answered) of \(ctx.total)").font(.figtree(15, .heavy, relativeTo: .subheadline)).monospacedDigit().foregroundStyle(accent.ink) }
         }
