@@ -70,7 +70,7 @@ public final class FrameProcessor {
     /// read in place otherwise.
     public func process(_ image: RGBAImage, time: Double, frame: String? = nil) -> FrameReading {
         autoreleasepool {
-            guard let working = prepared(image) else { var r = FrameReading(frame: frame, time: time); r.flags.append("scale-failed"); return r }
+            guard let working = prepared(image) else { lastGeometry = nil; var r = FrameReading(frame: frame, time: time); r.flags.append("scale-failed"); return r }
             let r = reader.read(working, frame: frame, time: time)
             noteGeometry(sourceWidth: image.width, sourceHeight: image.height, readWidth: working.width)
             return r
@@ -80,7 +80,7 @@ public final class FrameProcessor {
     /// The pixel half only: anchors, bars and the small text crops of an RGBA frame.
     public func analyse(_ image: RGBAImage, time: Double, frame: String? = nil) -> (FrameAnalysis, FrameCrops?) {
         autoreleasepool {
-            guard let working = prepared(image) else { var a = FrameAnalysis(frame: frame, time: time); a.flags.append("scale-failed"); return (a, nil) }
+            guard let working = prepared(image) else { lastGeometry = nil; var a = FrameAnalysis(frame: frame, time: time); a.flags.append("scale-failed"); return (a, nil) }
             let r = reader.analyse(working, frame: frame, time: time)
             noteGeometry(sourceWidth: image.width, sourceHeight: image.height, readWidth: working.width)
             memory?.sample()
@@ -109,7 +109,7 @@ public final class FrameProcessor {
     public func process(_ pixelBuffer: CVPixelBuffer, time: Double, frame: String? = nil) -> FrameReading {
         autoreleasepool {
             guard fill(from: pixelBuffer) else {
-                var r = FrameReading(frame: frame, time: time); r.flags.append("unsupported-pixel-format"); return r
+                lastGeometry = nil; var r = FrameReading(frame: frame, time: time); r.flags.append("unsupported-pixel-format"); return r
             }
             memory?.sample()
             let r = reader.read(scaled, frame: frame, time: time)
@@ -122,7 +122,7 @@ public final class FrameProcessor {
     public func analyse(_ pixelBuffer: CVPixelBuffer, time: Double, frame: String? = nil) -> (FrameAnalysis, FrameCrops?) {
         autoreleasepool {
             guard fill(from: pixelBuffer) else {
-                var a = FrameAnalysis(frame: frame, time: time); a.flags.append("unsupported-pixel-format"); return (a, nil)
+                lastGeometry = nil; var a = FrameAnalysis(frame: frame, time: time); a.flags.append("unsupported-pixel-format"); return (a, nil)
             }
             memory?.sample()
             let r = reader.analyse(scaled, frame: frame, time: time)

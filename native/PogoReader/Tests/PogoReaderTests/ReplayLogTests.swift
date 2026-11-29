@@ -1,4 +1,5 @@
 import XCTest
+import CoreVideo
 @testable import PogoReader
 
 final class ReplayLogTests: XCTestCase {
@@ -179,5 +180,47 @@ final class ReplayLogTests: XCTestCase {
             XCTAssertEqual(q.lastGeometry?.contentW ?? 0, 1144, accuracy: 8, "420 \(String(describing: width))")
             XCTAssertEqual(q.lastGeometry?.sourceWidth, 1398)
         }
+    }
+
+    /// The note reports the rectangle that read the frame: a card whose backdrop is near black in bands is read on the wider rectangle of the dark-backdrop
+    /// retry, and the ordinary one (the card alone) was rejected.
+    func testTheGeometryIsTheRectangleThatActuallyReadTheFrame() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/normal-nickit-212.png")
+        let img = try decodeRGBA(contentsOf: url)
+        let ordinary = contentRect(img), wider = contentRect(img, rowBridge: FrameReader.darkBackdropRowBridge)
+        XCTAssertNotEqual(ordinary, wider, "the fixture is one the retry reads")
+        let reader = FrameReader(text: NullTextReader(), names: names)
+        let (a, _) = reader.analyse(img)
+        XCTAssertTrue(a.needsText && a.hasCpText, "the retry read it: \(a.flags)")
+        XCTAssertEqual(reader.lastContentRect, wider)
+        let p = FrameProcessor(textReader: NullTextReader(), names: names, targetWidth: nil)
+        _ = p.analyse(img, time: 0)
+        let g = try XCTUnwrap(p.lastGeometry)
+        XCTAssertEqual([g.contentX, g.contentY, g.contentW, g.contentH], [wider.x, wider.y, wider.w, wider.h])
+        // A frame the ordinary rectangle reads keeps it.
+        var plain = RGBAImage(width: 400, height: 800)
+        SyntheticScreen.draw(into: &plain, SyntheticScreen.spec(frame: 0))
+        let r2 = FrameReader(text: NullTextReader(), names: names)
+        _ = r2.analyse(plain)
+        XCTAssertEqual(r2.lastContentRect, contentRect(plain))
+    }
+
+    /// A frame that cannot be read (an unsupported pixel format) leaves no geometry behind, so the noter cannot count the previous frame's value for it.
+    func testAnUnreadableFrameClearsTheGeometry() throws {
+        var img = RGBAImage(width: 400, height: 800)
+        SyntheticScreen.draw(into: &img, SyntheticScreen.spec(frame: 0))
+        let p = FrameProcessor(textReader: NullTextReader(), names: names, targetWidth: nil)
+        _ = p.analyse(img, time: 0)
+        XCTAssertNotNil(p.lastGeometry)
+        var pb: CVPixelBuffer?
+        XCTAssertEqual(CVPixelBufferCreate(kCFAllocatorDefault, 64, 64, kCVPixelFormatType_32ARGB, nil, &pb), kCVReturnSuccess)
+        let (a, _) = p.analyse(try XCTUnwrap(pb), time: 1)
+        XCTAssertTrue(a.flags.contains("unsupported-pixel-format"))
+        XCTAssertNil(p.lastGeometry, "analyse")
+        _ = p.analyse(img, time: 2)
+        XCTAssertNotNil(p.lastGeometry)
+        let r = p.process(try XCTUnwrap(pb), time: 3)
+        XCTAssertTrue(r.flags.contains("unsupported-pixel-format"))
+        XCTAssertNil(p.lastGeometry, "process")
     }
 }

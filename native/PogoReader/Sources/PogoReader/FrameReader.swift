@@ -154,13 +154,16 @@ public final class FrameReader {
         let cpText = findCpText(img, rect)
         var hpBar = findHpBar(img, rect)
         var damaged = false, teal = false
-        // Only with the CP centred: a frame the green search could not place and that has no settled CP text
-        // stays what it was (no bar, or mid-swipe).
-        // Two fallbacks, each only with the CP centred, each trusted only when the HP text under the bar parses: the 9:16
-        // layout's teal bar (`findTealHpBar`, or `findFaintBar` for a fainted card there), then a damaged or fainted bar.
+        // Fallbacks only with the CP centred (a frame the green search could not place and that has no settled CP text stays what
+        // it was: no bar, or mid-swipe), each trusted only when the HP text under the bar parses. First the damaged-bar search, exactly
+        // as before the 9:16 layout was known; only when it found nothing AND the content has the 9:16 game's shape do the 9:16
+        // layout's two searches run (`findTealHpBar`, then `findFaintBar` for a fainted card), so the phone and iPad paths are the
+        // ones they were by construction.
         if hpBar == nil, let c = cpText, c.centred {
-            if let bar = findTealHpBar(img, rect) ?? findFaintBar(img, rect) { hpBar = bar; damaged = true; teal = true }
-            else if let bar = findDamagedHpBar(img, rect) { hpBar = bar; damaged = true }
+            if let bar = findDamagedHpBar(img, rect) { hpBar = bar; damaged = true }
+            else if nineSixteenAspect.contains(Double(rect.w) / Double(rect.h)), let bar = findTealHpBar(img, rect) ?? findFaintBar(img, rect) {
+                hpBar = bar; damaged = true; teal = true
+            }
         }
         let regions = regionsFrom(rect, cpText, hpBar, cpPadding: cpPadding, cpIncludesPrefix: cpIncludesPrefix)
         guard let bar = hpBar, let nameRegion = regions.name, let hpRegion = regions.hp, let panel = regions.panelSearch else {
@@ -188,7 +191,10 @@ public final class FrameReader {
                 let wider = contentRect(img, rowBridge: Self.darkBackdropRowBridge)
                 if wider != rect {
                     let retry = analyse(img, rect: wider, frame: frame, time: time, darkBackdropFallback: false)
-                    if retry.1 != nil, retry.0.needsText, retry.0.hasCpText, !retry.0.cpOnly, retry.0.stationed != true, !retry.0.flags.contains("mid-swipe") { return retry }
+                    if retry.1 != nil, retry.0.needsText, retry.0.hasCpText, !retry.0.cpOnly, retry.0.stationed != true, !retry.0.flags.contains("mid-swipe") {
+                        lastContentRect = wider   // the rectangle that read the frame, not the one it rejected
+                        return retry
+                    }
                 }
             }
             return (a, nil)
@@ -259,8 +265,10 @@ public final class FrameReader {
         // counts there.
         if nameRead.match == nil {
             let lucky = readName(crops.nameUp)
-            // On a 9:16 frame (`nineSixteenBar`) a nickname after the name (a Lucky card shows "Name ☆50") does not stop the match.
-            if let m = lucky.match, lucky.confidence >= Tuning.luckyNameConfidence, m.distance == 0, m.whole || a.nineSixteenBar == true, m.text.count >= 4 {
+            // On a 9:16 frame (`nineSixteenBar`) a nickname after the name (a Lucky card shows "Name ☆50") does not stop the match, under the
+            // narrow rule of `nicknameFollowsName`.
+            if let m = lucky.match, lucky.confidence >= Tuning.luckyNameConfidence, m.distance == 0, m.text.count >= 4,
+               m.whole || (a.nineSixteenBar == true && nicknameFollowsName(lucky.text, m, names)) {
                 nameRead = lucky
                 out.sharpness = a.sharpnessUp
             }

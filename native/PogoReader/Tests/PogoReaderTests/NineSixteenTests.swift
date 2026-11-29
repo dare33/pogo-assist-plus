@@ -4,16 +4,24 @@ import CoreVideo
 
 /// The 9:16 appraisal layout in a wider frame (a game not built for the foldable's outer screen, left-aligned beside a black strip):
 /// the blue gradient tints the HP bar teal, so `findHpBar`'s green test rejects it, and a Lucky card also covers the bar's two ends.
-/// Everything here is drawn by `SyntheticScreen.drawNineSixteen`; no real frame is in the repository.
+/// Everything here is drawn by `SyntheticScreen.drawNineSixteen`; no real frame is in the repository. The drawn cases sit at the worst values
+/// measured on the corpus (see the drawer's comments and `Layout.swift`), not at comfortable ones, and the expected rows are literal numbers.
 final class NineSixteenTests: XCTestCase {
     private let spec = SyntheticScreen.Spec(name: "Pikachu", cp: 2222, hp: 140, ivs: IVs(atk: 15, def: 12, hp: 14))
     private let wide = (1398, 2034)
+    /// The bar's rows at 2034 high: 55% down, 0.75% tall; a Lucky card 57.8% down. Literal, not taken from the drawer.
+    private let plainRows = (y0: 1119, y1: 1134), luckyRows = (y0: 1176, y1: 1191)
 
-    private func frame(_ v: SyntheticScreen.NineSixteen, fainted: Bool = false, size: (Int, Int)? = nil) -> RGBAImage {
+    private func frame(_ v: SyntheticScreen.NineSixteen, fainted: Bool = false, look: SyntheticScreen.BarLook = .init(), size: (Int, Int)? = nil) -> RGBAImage {
         let (w, h) = size ?? wide
         var img = RGBAImage(width: w, height: h)
-        SyntheticScreen.drawNineSixteen(into: &img, spec, variant: v, fainted: fainted)
+        SyntheticScreen.drawNineSixteen(into: &img, spec, variant: v, fainted: fainted, look: look)
         return img
+    }
+
+    /// The pixel half on the device path (420 video range, scaled to 750 wide): what the reader sees.
+    private func analysis(_ img: RGBAImage) throws -> FrameAnalysis {
+        FrameProcessor(textReader: NullTextReader(), names: names, targetWidth: 750).analyse(try Pixel420Maker(fullRange: false).make(from: img), time: 0).0
     }
 
     func testTheContentRectIsTheGameAreaNotTheBlackStrip() {
@@ -21,60 +29,138 @@ final class NineSixteenTests: XCTestCase {
         XCTAssertEqual(r.x, 0)
         XCTAssertEqual(r.w, 1144, accuracy: 6)
         XCTAssertEqual(r.h, 2034, accuracy: 8)
+        XCTAssertTrue(nineSixteenAspect.contains(Double(r.w) / Double(r.h)))
+        XCTAssertFalse(nineSixteenAspect.contains(1320.0 / 2868), "a phone")
+        XCTAssertFalse(nineSixteenAspect.contains(1488.0 / 2266), "an iPad")
     }
 
     func testTheTealBarIsFoundOnAnOrdinaryAndALuckyCardAtItsRows() {
-        for v in [SyntheticScreen.NineSixteen.plain, .lucky] {
+        for (v, rows, x0, x1) in [(SyntheticScreen.NineSixteen.plain, plainRows, 286, 858), (.lucky, luckyRows, 309, 732)] {
             let img = frame(v)
             let rect = contentRect(img)
-            XCTAssertNil(findHpBar(img, rect), "\(v): the green test rejects this bar, which is the fault")
+            XCTAssertNil(findHpBar(img, rect), "\(v): the green test rejects the measured bar colour, which is the fault")
             let bar = findTealHpBar(img, rect)
-            let rows = SyntheticScreen.nineSixteenBarRows(v, height: img.height)
             XCTAssertNotNil(bar, "\(v)")
             XCTAssertEqual(bar?.y0 ?? -99, rows.y0, accuracy: 3, "\(v)")
             XCTAssertEqual(bar?.y1 ?? -99, rows.y1, accuracy: 3, "\(v)")
             // Whole bar 25 to 75% of the game area; a Lucky card shows its middle only (27 to 64%).
-            let x0 = v == .lucky ? Int(0.27 * 1144) : Int(0.25 * 1144), x1 = v == .lucky ? Int(0.64 * 1144) : Int(0.75 * 1144)
             XCTAssertEqual(bar?.x0 ?? -99, x0, accuracy: 12, "\(v)")
             XCTAssertEqual(bar?.x1 ?? -99, x1, accuracy: 12, "\(v)")
         }
+    }
+
+    /// The weakest bar colour measured at the ends of real runs: green minus red 46, blue five over green. Also through the device path.
+    func testTheWeakestMeasuredTealIsStillFound() throws {
+        for v in [SyntheticScreen.NineSixteen.plain, .lucky] {
+            let img = frame(v, look: .init(colour: SyntheticScreen.nineSixteenWorstBar))
+            XCTAssertNotNil(findTealHpBar(img, contentRect(img)), "\(v) full size")
+            let a = try analysis(img)
+            XCTAssertEqual(a.nineSixteenBar, true, "\(v) through 420 at 750 wide: \(a.flags)")
+            // and one unit past each limit is not
+            let tooBlue = frame(v, look: .init(colour: (98, 144, 156)))
+            XCTAssertNil(findTealHpBar(tooBlue, contentRect(tooBlue)), "\(v): blue 12 over green")
+            let tooRed = frame(v, look: .init(colour: (110, 144, 140)))
+            XCTAssertNil(findTealHpBar(tooRed, contentRect(tooRed)), "\(v): green only 34 over red")
+        }
+    }
+
+    /// A healthy bar that is not full: a teal fill of 50% and more is found (the run is at least 20% of the width, and its centre
+    /// moves left as the fill shrinks).
+    func testAPartlyFilledTealBarIsFound() throws {
+        for fill in [0.5, 0.6, 1.0] {
+            let img = frame(.plain, look: .init(fill: fill))
+            let bar = findTealHpBar(img, contentRect(img))
+            XCTAssertNotNil(bar, "fill \(fill)")
+            XCTAssertEqual(bar?.x1 ?? -99, Int((0.25 + 0.5 * fill) * 1144), accuracy: 14, "fill \(fill)")
+            XCTAssertEqual(try analysis(img).nineSixteenBar, true, "fill \(fill) through the device path")
+        }
+        let img = frame(.plain, look: .init(fill: 0.3))
+        XCTAssertNil(findTealHpBar(img, contentRect(img)), "a run under 20% of the width is not a bar")
     }
 
     /// Regression: the green lettering above the bar is not the bar. With a bar present the bar's rows are chosen; with no bar, nothing is.
     func testTheLetteringAboveTheBarIsNotTakenForIt() {
         let lucky = frame(.lucky)
         let bar = findTealHpBar(lucky, contentRect(lucky))
-        let rows = SyntheticScreen.nineSixteenBarRows(.lucky, height: lucky.height)
-        XCTAssertTrue(bar.map { $0.y0 >= rows.y0 - 3 } ?? false, "chosen rows \(String(describing: bar)), bar at \(rows)")
+        XCTAssertTrue(bar.map { $0.y0 >= luckyRows.y0 - 3 } ?? false, "chosen rows \(String(describing: bar)), bar at \(luckyRows)")
         let only = frame(.letteringOnly)
         XCTAssertNil(findTealHpBar(only, contentRect(only)))
         XCTAssertNil(findFaintBar(only, contentRect(only)))
-        // The lettering colour alone, as a solid thin band that is NOT long enough, is not a bar either.
+        // The bar colour alone, as a solid thin band that is NOT long enough, is not a bar either.
         var short = frame(.letteringOnly)
-        short.fill(Rect(x: 0.35 * 1144, y: 0.55 * 2034, w: 0.12 * 1144, h: 0.0075 * 2034), (41, 159, 141))
+        short.fill(Rect(x: 0.35 * 1144, y: 0.55 * 2034, w: 0.12 * 1144, h: 0.0075 * 2034), (54, 164, 148))
         XCTAssertNil(findTealHpBar(short, contentRect(short)))
     }
 
-    func testTheFaintedTrackIsFoundOnAnOrdinaryAndALuckyCard() {
-        for v in [SyntheticScreen.NineSixteen.plain, .lucky] {
+    /// The fainted track at the weakest contrast measured (9 under the card on every channel on the corpus, drawn as 10 for the drawer's rounding; 4 per side after the gradient), full size and through
+    /// the device path; and a track weaker than the threshold is not found.
+    func testTheFaintedTrackIsFoundAtTheMeasuredWorstContrast() throws {
+        for (v, rows) in [(SyntheticScreen.NineSixteen.plain, plainRows), (.lucky, luckyRows)] {
             let img = frame(v, fainted: true)
             let rect = contentRect(img)
             XCTAssertNil(findTealHpBar(img, rect), "\(v)")
             let bar = findFaintBar(img, rect)
-            let rows = SyntheticScreen.nineSixteenBarRows(v, height: img.height)
             XCTAssertNotNil(bar, "\(v)")
             XCTAssertEqual(bar?.y0 ?? -99, rows.y0, accuracy: 4, "\(v)")
+            XCTAssertEqual(try analysis(img).nineSixteenBar, true, "\(v) through 420 at 750 wide")
+            let weak = frame(v, look: .init(fainted: true, faintContrast: 5))
+            XCTAssertNil(findFaintBar(weak, contentRect(weak)), "\(v): a track 5 under the card is below the threshold")
         }
     }
 
-    func testAScreenWithNoBarHasNeitherFallbackBar() {
-        for fainted in [false, true] {
-            var img = frame(.plain, fainted: fainted)
-            img.fill(Rect(x: 0.02 * 1144, y: 0.53 * 2034, w: 0.95 * 1144, h: 0.04 * 2034), (130, 170, 190))   // wipe the bar band flat
-            let rect = contentRect(img)
-            XCTAssertNil(findTealHpBar(img, rect), "fainted \(fainted)")
-            XCTAssertNil(findFaintBar(img, rect), "fainted \(fainted)")
+    /// The per-side margin: a track drawn at exactly the search's thresholds on a steeper card: 9 under the mean of the rows above and below, 4 under the row below (the corpus's weakest figures). Found at
+    /// the thresholds; one more on either (faintSide 5 lost every real fainted frame) loses it.
+    func testTheFaintedTrackIsFoundWhenItIsOnlyJustUnderTheRowBelow() {
+        for v in [SyntheticScreen.NineSixteen.plain, .lucky] {
+            let img = frame(v, look: .init(fainted: true, steep: true))
+            XCTAssertNotNil(findFaintBar(img, contentRect(img)), "\(v)")
         }
+    }
+
+    /// A card with no bar at all, on the realistic gradient background: neither search places anything, with or without a faint stripe across the card.
+    func testAScreenWithNoBarHasNeitherFallbackBar() throws {
+        for stripe in [false, true] {
+            let img = frame(.noBar, look: .init(stripe: stripe))
+            let rect = contentRect(img)
+            XCTAssertNil(findTealHpBar(img, rect), "stripe \(stripe)")
+            XCTAssertNil(findFaintBar(img, rect), "stripe \(stripe)")
+            let a = try analysis(img)
+            XCTAssertNil(a.nineSixteenBar, "stripe \(stripe)")
+            XCTAssertEqual(a.flags, ["no-hp-bar"], "stripe \(stripe)")
+        }
+    }
+
+    /// A stripe across the whole card is not a bar even with a faint-looking contrast, and a real fainted track beside it is still found.
+    func testAFullWidthStripeIsNotAFaintBarAndDoesNotHideOne() {
+        let stripeOnly = frame(.plain, look: .init(fainted: true, stripe: true))
+        XCTAssertNotNil(findFaintBar(stripeOnly, contentRect(stripeOnly)), "the real track")
+        XCTAssertEqual(findFaintBar(stripeOnly, contentRect(stripeOnly))?.y0 ?? -99, plainRows.y0, accuracy: 4, "not the stripe at 52%")
+    }
+
+    /// The gate: a phone-shaped frame (0.46) carrying the same teal bar gets no 9:16 search, whatever the colour says.
+    func testAPhoneShapedFrameIsNeverGivenTheNineSixteenSearches() throws {
+        let img = frame(.plain, size: (1320, 2868))
+        let rect = contentRect(img)
+        XCTAssertEqual(Double(rect.w) / Double(rect.h), 0.46, accuracy: 0.01)
+        XCTAssertNotNil(findTealHpBar(img, rect), "the search alone would find it, so only the gate stops it")
+        let (a, _) = FrameReader(text: FakeText(), names: names).analyse(img)
+        XCTAssertNil(a.nineSixteenBar)
+        XCTAssertTrue(a.flags.contains("no-hp-bar"), "\(a.flags)")
+        let r = FrameReader(text: FakeText(), names: names).read(img, frame: "f", time: 0)
+        XCTAssertNil(r.name)
+    }
+
+    /// The damaged-bar search runs first, exactly as before: on a 9:16 frame with a valid damaged bar and a faint stripe across the card, the damaged bar wins
+    /// and the frame does not count as a 9:16-searched one.
+    func testTheDamagedBarWinsOverAStripeOnANineSixteenFrame() throws {
+        let img = frame(.plain, look: .init(stripe: true, damaged: true, stamp: false))
+        let rect = contentRect(img)
+        XCTAssertNil(findHpBar(img, rect))
+        let damaged = try XCTUnwrap(findDamagedHpBar(img, rect))
+        XCTAssertEqual(damaged.y0, plainRows.y0, accuracy: 4)
+        let (a, _) = FrameReader(text: FakeText(), names: names).analyse(img)
+        XCTAssertEqual(a.damagedBar, true)
+        XCTAssertNil(a.nineSixteenBar, "the damaged search found it first")
     }
 
     private func check(_ r: FrameReading, _ label: String, hp: HP, name: String? = nil) {
@@ -103,24 +189,57 @@ final class NineSixteenTests: XCTestCase {
         }
     }
 
-    /// First name read is the "LUCKY POKÉMON" line, the second look (one line up) the name with a nickname after it.
+    // MARK: the Lucky name rule
+
+    /// First name read is the "LUCKY POKÉMON" line, the second look (one line up) the name with whatever follows it.
     private final class TwoLines: TextReader {
         var names = 0
+        let second: String
+        init(_ second: String) { self.second = second }
         func read(_ image: RGBAImage, kind: TextKind) -> TextRead {
             switch kind {
             case .cp: return line("CP1234", 90)
             case .hp: return line("129 / 129 HP", 90)
-            case .name: names += 1; return names % 2 == 1 ? line("LUCKY POKÉMON", 95) : line("Pikachu ☆50", 95)
+            case .name: names += 1; return names % 2 == 1 ? line("LUCKY POKÉMON", 95) : line(second, 95)
             }
         }
     }
 
+    private func luckyName(_ second: String, on img: RGBAImage) -> String? {
+        FrameReader(text: TwoLines(second), names: names).read(img, frame: "f", time: 0, wantBars: false).name
+    }
+
     /// Only the Lucky second look takes a nickname after the name, and only where the bar came from the 9:16 rules.
     func testALuckyNameFollowedByANicknameIsReadOnlyOnTheNineSixteenBar() {
-        let lucky = FrameReader(text: TwoLines(), names: names).read(frame(.lucky), frame: "f", time: 0, wantBars: false)
-        XCTAssertEqual(lucky.name, "Pikachu", "\(lucky.flags)")
+        XCTAssertEqual(luckyName("Pikachu ☆50", on: frame(.lucky)), "Pikachu")
+        XCTAssertEqual(luckyName("Pikachu *50 /", on: frame(.lucky)), "Pikachu")
         // A phone-layout Lucky card (green bar) keeps the strict rule.
-        let strict = FrameReader(text: TwoLines(), names: names).read(cardScreen(lucky: true, w: 750, h: 1630), frame: "f", time: 0, wantBars: false)
-        XCTAssertNil(strict.name)
+        XCTAssertNil(luckyName("Pikachu ☆50", on: cardScreen(lucky: true, w: 750, h: 1630)))
+    }
+
+    /// The narrow rule, on the matcher's own output: the species at the START, an exact match, and nothing after it that is a species or a form word.
+    func testTheNicknameRuleAcceptsOnlyASpeciesAtTheStartFollowedByNonNames() throws {
+        func accepts(_ text: String) -> Bool {
+            guard let m = matchName(text, names) else { return false }
+            return m.distance == 0 && !m.whole && nicknameFollowsName(text, m, names)
+        }
+        XCTAssertTrue(accepts("Pikachu ☆50"))
+        XCTAssertTrue(accepts("Pikachu *50 /"))
+        XCTAssertTrue(accepts("Pikachu Kevin"))
+        XCTAssertFalse(accepts("Pikachu Raichu"), "a species after the species")
+        XCTAssertFalse(accepts("Raichu Pikachu"), "a species after the species, the other way round")
+        XCTAssertFalse(accepts("Kevin Pikachu"), "the species is not at the start")
+        XCTAssertFalse(accepts("Pikachu Alolan"), "a form word after it")
+        XCTAssertFalse(accepts("Pikachu 50 Mega"), "a form word among what follows")
+        XCTAssertFalse(accepts("Alolxx Raichu"), "a misread regional prefix drops the form")
+        XCTAssertFalse(accepts("Alolon Raichu"), "a misread regional prefix")
+        // A regional form written in full is matched whole by the normal path and never needs this rule.
+        let full = try XCTUnwrap(matchName("Alolan Raichu", names))
+        XCTAssertTrue(full.whole)
+        XCTAssertEqual(full.candidate.display, "Alolan Raichu")
+        // And through the reader: the rejected shapes stay "name not read" on a 9:16 Lucky card.
+        for rejected in ["Pikachu Raichu", "Raichu Pikachu", "Kevin Pikachu", "Alolxx Raichu"] {
+            XCTAssertNil(luckyName(rejected, on: frame(.lucky)), rejected)
+        }
     }
 }

@@ -203,28 +203,36 @@ public func findHpBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
     return best?.bar
 }
 
-/// The HP bar of the 9:16 appraisal layout (Pokémon GO run in a 9:16 frame on a screen it is not built for, so it is
-/// left-aligned in a wider frame), which `findHpBar`'s green test rejects. There the appraisal's blue gradient covers the
-/// card lower down and tints the bar: measured on a folded recording (1398 x 2034, scaled to 750 wide), the bar reads
-/// about 41/159/141 mid-card and 30/140/138 on a Lucky card, where it sits lower (an extra line above it), so green
-/// minus blue is 18 down to 1 against the 16 `isGreen` needs. A looser blue margin alone is not the fix (the Lucky bar is
-/// also covered at both ends, by the appraisal stamp and the team leader's head, so only its middle shows), so this
-/// describes the bar instead of loosening the colour broadly:
-///  - a bar-like row holds one unbroken run of teal (`isBarTeal`: green 40 over red, blue no more than 5 over green) at
-///    least `tealRunMin` (20%) of the content width long, between 10% and 90% of the width. The bar's visible middle
-///    measured 36% of the width on the Lucky card and 50% on an ordinary one; the "LUCKY POKÉMON" lettering, a type icon
-///    or a green sprite never holds a run of 20% (a letter's stroke is under 2%);
-///  - the rows form a band `barHeightRange` tall (0.4 to 1.1% of the content height; the bar measured 0.7%), in the
-///    34 to 66% window `findHpBar` searches (the bar measured 55 to 58%);
-///  - the run starts 16 to 36% in from the left edge (`barLeftRange`: 25% uncovered, 27% where the stamp covers its end)
-///    and is centred between 38 and 62% of the width (46% when only the middle shows). The widest band wins.
-/// Tried only when `findHpBar` found nothing and the CP text is centred, and trusted only when the HP text under it
-/// parses (`FrameReader.complete`, as for the damaged-bar fallback), so any other screen reads as it did before.
-let tealRunMin = 0.20, tealCentreRange = 0.38...0.62
+/// The content rectangle's width over its height for the 9:16 game: 1144 x 2034 is 0.5625 (measured on the foldable's outer screen). A phone
+/// is about 0.46 (1320 x 2868 is 0.460) and an iPad 0.66 to 0.75, so 0.54 to 0.59 holds the 9:16 shape alone. The two 9:16 searches run
+/// only inside it (and only after the damaged-bar search found nothing), which leaves the phone and iPad paths as they were by construction.
+/// A 16:9 iPhone held in portrait has the same shape and would take them too (untested).
+let nineSixteenAspect = 0.54...0.59
+
+/// The HP bar of the 9:16 appraisal layout (Pokémon GO run in a 9:16 frame on a screen it is not built for, so it is left-aligned in a wider
+/// frame), which `findHpBar`'s green test rejects. There the appraisal's blue gradient covers the card lower down and tints the bar. Measured
+/// on 174 frames of a folded recording read the way the reader reads them (scaled to 750 wide through 4:2:0), the interior of the bar
+/// (the middle 80% of the run) reads 53 to 55 / 163 to 164 / 146 to 148 on an ordinary card (green minus blue 15 to 18: `isGreen` needs
+/// more than 16, so it fails on most frames by a unit, which is the fault) and 42 to 44 / 144 to 145 / 144 to 146 on a Lucky card, where
+/// it sits lower (an extra line above it) and the blue is as high as the green. The ends of a run, where the bar blends into the card,
+/// reach green minus red 46 and blue minus green 10. A looser blue margin alone is not the fix (a Lucky bar is also covered at both
+/// ends, by the appraisal stamp and the team leader's head, so only its middle shows), so this describes the bar instead:
+///  - a bar-like row holds one unbroken run of teal (`isBarTeal`: green more than 40 over red, blue no more than `tealBlueOver` (10) over
+///    green; the interior measured 98 and 3) at least `tealRunMin` (20%) of the content width long, between 10% and 90% of the width.
+///    The bar's visible middle measured 36% of the width on a Lucky card and 50% on an ordinary one; the "LUCKY POKÉMON" lettering, a
+///    type icon or a green sprite never holds a run of 20% (a letter's stroke is under 2%);
+///  - the rows form a band `barHeightRange` tall (0.4 to 1.1% of the content height; the bar measured 0.7%), in the 34 to 66% window
+///    `findHpBar` searches (the bar measured 55 to 58%);
+///  - the run starts 16 to 36% in from the left edge (`barLeftRange`: 25% uncovered, 27% where the stamp covers its end) and is centred
+///    between 34 and 62% of the width (46% when only the middle of a Lucky bar shows; 34% lets a bar filled to 40% or more through).
+///    The widest band wins.
+/// Tried by `FrameReader` only when the green search and the damaged-bar search found nothing, the content has the 9:16 shape
+/// (`nineSixteenAspect`) and the CP text is centred, and trusted only when the HP text under it parses (`FrameReader.complete`).
+let tealRunMin = 0.20, tealCentreRange = 0.34...0.62, tealBlueOver = 10
 
 @inline(__always) private func isBarTeal(_ d: UnsafeBufferPointer<UInt8>, _ i: Int) -> Bool {
     let r = Int(d[i]), g = Int(d[i + 1]), b = Int(d[i + 2])
-    return g > r + 40 && b <= g + 5 && g > 100
+    return g > r + 40 && b <= g + tealBlueOver && g > 100
 }
 
 func findTealHpBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
@@ -261,23 +269,26 @@ func findTealHpBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
     return found
 }
 
-/// A fainted Pokémon (0 / N HP) in the 9:16 layout has no green and no red: the bar is an empty track a few units darker than the
-/// card around it, and `findDamagedHpBar` cannot see it there because it compares the track with the card at 6 to 18% and 82 to 94%
-/// of the width, where this layout has the appraisal stamp (orange) and the team leader's head. Measured on a folded recording, the
-/// track reads about 110/155/174 on a card of 132/172/190 above it and 119/164/184 below it (an ordinary card), and 88/138/162 on
-/// one of 106/156/178 above and 94/146/172 below (a Lucky card, where the track is barely there): the card is a vertical gradient,
-/// so the test is against the MEAN of the rows `bandStep` above and below, which a straight gradient cancels, and the track is
-/// darker than that mean by 12 to 16 on every channel (`faintDarker`, 8, is the threshold) and than each of the two rows by at least `faintSide` (4;
-/// measured 6 to 10 at the weaker one, the row on the side the gradient darkens towards), which a step edge (the edge of a pill or a panel) does not satisfy. The rest is `findTealHpBar`'s shape
-/// (a run of 20% of the width, a band 0.4 to 1.1% tall, 16 to 36% in from the left, centred between 38 and 62%) and, as there, the
-/// caller trusts it only when the HP text under it parses. The track is searched only 50 to 62% of the way down (it measured 55% on an
-/// ordinary card and 58% on a Lucky one): higher up, a sprite's edges make the same kind of band. Tried only after the teal search and the damaged-bar search failed.
-let faintDarker = 8, faintSide = 4, bandStepFraction = 0.009, faintYRange = 0.50...0.62
+/// A fainted Pokémon (0 / N HP) in the 9:16 layout has no green and no red: the bar is an empty track a few units darker than the card around
+/// it, and `findDamagedHpBar` cannot see it there because it compares the track with the card at 6 to 18% and 82 to 94% of the width, where this
+/// layout has the appraisal stamp (orange) and the team leader's head. The card is a vertical gradient, so a pixel of the track is compared with
+/// the rows `bandStepFraction` (0.9% of the height) above and below it: it must be darker than the MEAN of the two by at least `faintDarker`
+/// (a straight gradient cancels there) and darker than EACH of them by at least `faintSide` (a step edge, such as the edge of a pill or a panel,
+/// is darker than the rows on its bright side only). Per-pixel figures measured on the 10 frames of the folded recording that have a fainted
+/// card (interior of the run, 750 wide through 4:2:0): the weakest pixel is 9 under the mean and 4 under the row below it (an ordinary card: 11
+/// and 4; a Lucky card, where the track is barely there: 9 and 4). The thresholds, 8 and 4, are therefore at the measured minimum, with no
+/// margin: 5 for `faintSide` lost all ten frames and 9 for `faintDarker` lost one, so they are not loosened here and not tightened. This
+/// search is best-effort: behind the HP-text guard and the 9:16 gate, a fainted card in this layout may read on some frames and not others.
+/// The rest is the teal search's shape, with the run examined over `faintSpan` (10 to 90% of the content) and required to END inside it on both
+/// sides (a run that reaches the edge of the span is a stripe across the card, not a bar) and to be 20% to `faintWidthMax` (60%) of the width.
+/// Searched only 50 to 62% of the way down (the track measured 55% on an ordinary card and 58% on a Lucky one): higher up, a sprite's edges
+/// make the same kind of band. Tried by `FrameReader` after the teal search, and only after the damaged-bar search and in the 9:16 shape.
+let faintDarker = 8, faintSide = 4, bandStepFraction = 0.009, faintYRange = 0.50...0.62, faintSpan = 0.10...0.90, faintWidthMax = 0.60
 
 func findFaintBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
     let width = img.width, rh = Double(rect.h), rw = Double(rect.w)
     let ya = jsRound(Double(rect.y) + faintYRange.lowerBound * rh), yb = min(img.height, jsRound(Double(rect.y) + faintYRange.upperBound * rh))
-    let xa = rect.x + jsRound(0.25 * rw), xb = rect.x + jsRound(0.75 * rw)
+    let xa = rect.x + jsRound(faintSpan.lowerBound * rw), xb = rect.x + jsRound(faintSpan.upperBound * rw)
     let k = max(3, jsRound(bandStepFraction * rh))
     guard yb > ya, xb > xa, ya - k >= 0, yb + k <= img.height else { return nil }
     let need = Int(tealRunMin * rw)
@@ -299,9 +310,13 @@ func findFaintBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
                     }
                 }
                 if on { if start < 0 { start = x }; continue }
-                if start >= 0 { if x - start > best.b - best.a { best = (start, x) }; start = -1 }
+                // A run that reaches either edge of the span goes on past it (a stripe across the card), so it is not a bar.
+                if start >= 0 {
+                    if start > xa, x < xb, x - start > best.b - best.a { best = (start, x) }
+                    start = -1
+                }
             }
-            runs.append(best.b - best.a >= need ? best : nil)
+            runs.append(best.b - best.a >= need && Double(best.b - best.a) <= faintWidthMax * rw ? best : nil)
         }
     }
     var found: HpBar? = nil
