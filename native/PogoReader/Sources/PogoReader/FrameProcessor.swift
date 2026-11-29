@@ -43,6 +43,18 @@ public final class FrameProcessor {
 
     deinit { temp?.deallocate() }
 
+    /// The size of the last source frame and the content rectangle the reader found in it, in the source's own pixels (nil before the
+    /// first frame or when none was found). For the replay log's frame-geometry note: a screen the reader cannot place shows up there
+    /// without a screenshot.
+    public private(set) var lastGeometry: FrameGeometry?
+
+    private func noteGeometry(sourceWidth sw: Int, sourceHeight sh: Int, readWidth rw: Int) {
+        guard let r = reader.lastContentRect, rw > 0 else { lastGeometry = nil; return }
+        let f = Double(sw) / Double(rw)
+        func up(_ v: Int) -> Int { Int((Double(v) * f).rounded()) }
+        lastGeometry = FrameGeometry(sourceWidth: sw, sourceHeight: sh, contentX: up(r.x), contentY: up(r.y), contentW: up(r.w), contentH: up(r.h))
+    }
+
     /// The reused scaled buffer as last filled (for tests).
     var scaledFrame: RGBAImage { scaled }
 
@@ -59,7 +71,9 @@ public final class FrameProcessor {
     public func process(_ image: RGBAImage, time: Double, frame: String? = nil) -> FrameReading {
         autoreleasepool {
             guard let working = prepared(image) else { var r = FrameReading(frame: frame, time: time); r.flags.append("scale-failed"); return r }
-            return reader.read(working, frame: frame, time: time)
+            let r = reader.read(working, frame: frame, time: time)
+            noteGeometry(sourceWidth: image.width, sourceHeight: image.height, readWidth: working.width)
+            return r
         }
     }
 
@@ -68,6 +82,7 @@ public final class FrameProcessor {
         autoreleasepool {
             guard let working = prepared(image) else { var a = FrameAnalysis(frame: frame, time: time); a.flags.append("scale-failed"); return (a, nil) }
             let r = reader.analyse(working, frame: frame, time: time)
+            noteGeometry(sourceWidth: image.width, sourceHeight: image.height, readWidth: working.width)
             memory?.sample()
             return r
         }
@@ -97,7 +112,9 @@ public final class FrameProcessor {
                 var r = FrameReading(frame: frame, time: time); r.flags.append("unsupported-pixel-format"); return r
             }
             memory?.sample()
-            return reader.read(scaled, frame: frame, time: time)
+            let r = reader.read(scaled, frame: frame, time: time)
+            noteGeometry(sourceWidth: CVPixelBufferGetWidth(pixelBuffer), sourceHeight: CVPixelBufferGetHeight(pixelBuffer), readWidth: scaled.width)
+            return r
         }
     }
 
@@ -109,6 +126,7 @@ public final class FrameProcessor {
             }
             memory?.sample()
             let r = reader.analyse(scaled, frame: frame, time: time)
+            noteGeometry(sourceWidth: CVPixelBufferGetWidth(pixelBuffer), sourceHeight: CVPixelBufferGetHeight(pixelBuffer), readWidth: scaled.width)
             memory?.sample()
             return r
         }

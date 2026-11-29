@@ -72,8 +72,74 @@ public struct CpCoveredNote: Codable, Equatable {
     public init(t: Double, first: String, lastGood: String?, lastGoodCp: Int?) { self.t = t; self.first = first; self.lastGood = lastGood; self.lastGoodCp = lastGoodCp }
 }
 
+/// The size of a source frame and the content rectangle the reader detected in it, in the source's pixels (what `FrameProcessor.lastGeometry` holds).
+public struct FrameGeometry: Codable, Equatable {
+    public var sourceWidth: Int, sourceHeight: Int
+    public var contentX: Int, contentY: Int, contentW: Int, contentH: Int
+    public init(sourceWidth: Int, sourceHeight: Int, contentX: Int, contentY: Int, contentW: Int, contentH: Int) {
+        self.sourceWidth = sourceWidth; self.sourceHeight = sourceHeight
+        self.contentX = contentX; self.contentY = contentY; self.contentW = contentW; self.contentH = contentH
+    }
+}
+
+/// A note in the replay log, kind "g": the source frame's size and the content rectangle the reader found, so a frame the reader cannot place (a layout it
+/// was not built for: the game in a 9:16 area of a wider screen) can be diagnosed from the log alone, without a screenshot. Like `CpCoveredNote` it is
+/// deliberately outside `ReplayLine`: `ReplayLog.decode` returns nil for the kind (it has `k` and `t`, so the head decodes, and the kind is unknown), so an
+/// older build, `lines(in:)`, every replay and `ReplayReadings.load` skip it (the loader counts it with the other skipped lines), and nothing that switches over
+/// `ReplayLine` has to know it. It carries a `t`, so the time rebasing of shared files shifts it like any other line.
+public struct FrameGeometryNote: Codable, Equatable {
+    public var k = "g"
+    public var t: Double
+    public var geometry: FrameGeometry
+    public init(t: Double, geometry: FrameGeometry) { self.t = t; self.geometry = geometry }
+
+    private enum Keys: String, CodingKey { case k, t, w, h, cx, cy, cw, ch }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        k = try c.decode(String.self, forKey: .k); t = try c.decode(Double.self, forKey: .t)
+        geometry = FrameGeometry(sourceWidth: try c.decode(Int.self, forKey: .w), sourceHeight: try c.decode(Int.self, forKey: .h),
+                                 contentX: try c.decode(Int.self, forKey: .cx), contentY: try c.decode(Int.self, forKey: .cy),
+                                 contentW: try c.decode(Int.self, forKey: .cw), contentH: try c.decode(Int.self, forKey: .ch))
+    }
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: Keys.self)
+        try c.encode(k, forKey: .k); try c.encode(t, forKey: .t)
+        try c.encode(geometry.sourceWidth, forKey: .w); try c.encode(geometry.sourceHeight, forKey: .h)
+        try c.encode(geometry.contentX, forKey: .cx); try c.encode(geometry.contentY, forKey: .cy)
+        try c.encode(geometry.contentW, forKey: .cw); try c.encode(geometry.contentH, forKey: .ch)
+    }
+}
+
+/// Decides when the geometry goes in the log. The first frame of a scan is often not the game (the app, the home screen, the control centre), so a note
+/// at frame 0 would describe the wrong screen: a note is written when a geometry has been the same on `stableFrames` frames in a row and differs from the last
+/// one written (and at most `maxNotes` per scan, so a screen that keeps changing cannot fill the log). A scan that never reads a card still gets its note,
+/// which is the case the note is for.
+public struct GeometryNoter {
+    public static let stableFrames = 3, maxNotes = 4
+    private var candidate: FrameGeometry?
+    private var run = 0
+    private var last: FrameGeometry?
+    private var written = 0
+    public init() {}
+
+    public mutating func feed(_ g: FrameGeometry?, time: Double) -> FrameGeometryNote? {
+        guard let g else { candidate = nil; run = 0; return nil }
+        if g == candidate { run += 1 } else { candidate = g; run = 1 }
+        guard run >= Self.stableFrames, g != last, written < Self.maxNotes else { return nil }
+        last = g; written += 1
+        return FrameGeometryNote(t: time, geometry: g)
+    }
+}
+
 public enum ReplayLog {
     public static func encode(_ note: CpCoveredNote) -> Data { (try? JSONEncoder().encode(note)) ?? Data() }
+    public static func encode(_ note: FrameGeometryNote) -> Data { (try? JSONEncoder().encode(note)) ?? Data() }
+
+    /// The frame-geometry notes of a file (kind "g"), in file order.
+    public static func frameGeometryNotes(in url: URL) -> [FrameGeometryNote] {
+        guard let data = try? Data(contentsOf: url) else { return [] }
+        return data.split(separator: UInt8(ascii: "\n")).compactMap { try? JSONDecoder().decode(FrameGeometryNote.self, from: Data($0)) }.filter { $0.k == "g" }
+    }
 
     /// The notes of a file (kind "c"), in file order; for a tool or a test that wants them. Nothing else reads them.
     public static func cpCoveredNotes(in url: URL) -> [CpCoveredNote] {
@@ -194,6 +260,10 @@ public final class ReplayWriter {
     /// The "CP covered from here" note, under the same cap and failure rules as any line.
     @discardableResult
     public func append(_ note: CpCoveredNote) -> Outcome { append(ReplayLog.encode(note), isEnd: false) }
+
+    /// The frame-geometry note, under the same cap and failure rules as any line.
+    @discardableResult
+    public func append(_ note: FrameGeometryNote) -> Outcome { append(ReplayLog.encode(note), isEnd: false) }
 
     private func append(_ encoded: Data, isEnd: Bool) -> Outcome {
         guard let write = sink, !failed, !truncated || isEnd else { return .disabled }

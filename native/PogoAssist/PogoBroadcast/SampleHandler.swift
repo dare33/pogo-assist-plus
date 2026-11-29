@@ -68,6 +68,7 @@ class SampleHandler: RPBroadcastSampleHandler {
     private var lastWrite = Date.distantPast
     private var heartbeat: DispatchSourceTimer?
     private var writeFailures = 0
+    private var geometryNoter = GeometryNoter()   // touched on `queue`: when the source frame size and content rectangle go in the replay log
     private var covered = CoveredCpDetector()      // touched on `queue`: a banner over the CP makes the phone vibrate (see `handleCovered`)
     private let buzzLock = NSLock()
     private var buzzGeneration = 0                  // a burst of vibration pulses plays only while its generation is the current one: bumped when the CP clears and when the scan finishes
@@ -86,6 +87,7 @@ class SampleHandler: RPBroadcastSampleHandler {
             memory = MemoryProbe()
             finishedWork = false
             covered = CoveredCpDetector()
+            geometryNoter = GeometryNoter()
             cancelBuzz()
             let period = ReaderSettings.autoEndPeriod
             ReaderSettings.clearFinishRequest()
@@ -393,6 +395,7 @@ class SampleHandler: RPBroadcastSampleHandler {
             msTotal += Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e6
             drainTicks()          // right after Vision returns, immediately before the reading is added
             record(.reading(ReplayReading(reading, time: time, ms: Double(DispatchTime.now().uptimeNanoseconds - t0) / 1e6)))
+            if let note = geometryNoter.feed(processor.lastGeometry, time: time), let writer = replay { noteGeometry(note, writer) }
             state.framesRead += 1
             let changed = grouper.add(stalls.feed(reading))
             if changed { state.rows = grouper.rows }
@@ -416,6 +419,16 @@ class SampleHandler: RPBroadcastSampleHandler {
             covered.swipe()
             if mode == .saveCrops { saver.noteSwipe(at: t) } else { grouper.swipe(at: t) }
             if var c = endController { c.noteSwipe(at: t); endController = c }
+        }
+    }
+
+    /// On `queue`. The source frame's size and the content rectangle the reader found (`GeometryNoter` says when), under the log's usual cap and failure rules.
+    private func noteGeometry(_ note: FrameGeometryNote, _ writer: ReplayWriter) {
+        switch writer.append(note) {
+        case .written: state.replayLines = writer.lineCount
+        case .truncatedNow: state.replayLogTruncated = true; log.notice("replay log reached its size cap and stopped")
+        case .failedNow: state.replayLogFailed = true; log.error("replay log write failed: the log is switched off, reading continues")
+        case .disabled: break
         }
     }
 

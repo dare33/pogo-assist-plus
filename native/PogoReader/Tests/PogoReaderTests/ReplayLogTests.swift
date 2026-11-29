@@ -106,4 +106,78 @@ final class ReplayLogTests: XCTestCase {
         closed.close()
         XCTAssertEqual(closed.append(.tick(1)), .disabled)
     }
+
+    // MARK: - the frame-geometry note (kind "g")
+
+    private let geometry = FrameGeometry(sourceWidth: 1398, sourceHeight: 2034, contentX: 0, contentY: 0, contentW: 1144, contentH: 2034)
+
+    func testTheGeometryNoteRoundTripsAndIsNotAReplayLine() throws {
+        let note = FrameGeometryNote(t: 1.25, geometry: geometry)
+        let data = ReplayLog.encode(note)
+        XCTAssertEqual(try JSONDecoder().decode(FrameGeometryNote.self, from: data), note)
+        let text = String(decoding: data, as: UTF8.self)
+        XCTAssertTrue(text.contains("\"k\":\"g\"") && text.contains("\"w\":1398") && text.contains("\"cw\":1144"), text)
+        // A build without the note (decode has no case for it) skips it, as it skips the CP-covered note.
+        XCTAssertNil(ReplayLog.decode(data))
+    }
+
+    func testALogWithGeometryNotesReplaysLikeOneWithout() throws {
+        let plain = tempURL(), noted = tempURL()
+        for url in [plain, noted] {
+            let w = try XCTUnwrap(ReplayWriter(url: url))
+            if url == noted { XCTAssertEqual(w.append(FrameGeometryNote(t: 0.4, geometry: geometry)), .written) }
+            for k in 0..<4 { w.append(.reading(ReplayReading(reading(Double(k) * 0.2, cp: 2409), time: Double(k) * 0.2, ms: 1))) }
+            if url == noted { w.append(FrameGeometryNote(t: 2, geometry: geometry)) }
+            w.append(.tick(1.5))
+            w.close()
+        }
+        XCTAssertEqual(ReplayLog.lines(in: noted), ReplayLog.lines(in: plain))
+        let a = ReplayLog.replay(ReplayLog.lines(in: plain), species: table), b = ReplayLog.replay(ReplayLog.lines(in: noted), species: table)
+        XCTAssertEqual(a.rows.map(\.frames), b.rows.map(\.frames))
+        XCTAssertEqual(ReplayLog.frameGeometryNotes(in: noted).map(\.geometry), [geometry, geometry])
+        XCTAssertTrue(ReplayLog.frameGeometryNotes(in: plain).isEmpty)
+    }
+
+    /// Logs written before the note existed (the bundled fixture is one) still decode, and have no notes.
+    func testAnOldLogStillDecodesAndHasNoGeometryNote() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("Fixtures/run25-alarm-stretch.replay.jsonl")
+        XCTAssertFalse(ReplayLog.lines(in: url).isEmpty)
+        XCTAssertTrue(ReplayLog.frameGeometryNotes(in: url).isEmpty)
+    }
+
+    /// The note is written once the geometry has held for three frames, again only if it then changes, and never more than four times.
+    func testTheNoterWaitsForAStableGeometryAndWritesAtMostFour() {
+        var n = GeometryNoter()
+        func g(_ w: Int) -> FrameGeometry { FrameGeometry(sourceWidth: 1398, sourceHeight: 2034, contentX: 0, contentY: 0, contentW: w, contentH: 2034) }
+        XCTAssertNil(n.feed(g(1398), time: 0))           // the home screen: not stable yet
+        XCTAssertNil(n.feed(g(1144), time: 0.2))
+        XCTAssertNil(n.feed(g(1144), time: 0.4))
+        XCTAssertEqual(n.feed(g(1144), time: 0.6)?.geometry, g(1144), "stable on the third frame")
+        XCTAssertNil(n.feed(g(1144), time: 0.8), "the same geometry is not written again")
+        XCTAssertNil(n.feed(nil, time: 1.0), "no rectangle found: nothing, and the run starts over")
+        XCTAssertNil(n.feed(g(1144), time: 1.2))
+        var written = 1
+        for (i, w) in [1000, 1100, 1200, 1300, 1350].enumerated() {
+            for k in 0..<3 { if n.feed(g(w), time: 2 + Double(i * 3 + k)) != nil { written += 1 } }
+        }
+        XCTAssertEqual(written, GeometryNoter.maxNotes)
+    }
+
+    /// What the processor reports for a frame, in the source's own pixels, on every path and at a scaled width.
+    func testTheProcessorReportsTheSourceSizeAndTheContentRectangle() throws {
+        var img = RGBAImage(width: 1398, height: 2034)
+        SyntheticScreen.drawNineSixteen(into: &img, SyntheticScreen.spec(frame: 0))
+        for width in [Int?.some(750), nil] {
+            let p = FrameProcessor(textReader: NullTextReader(), names: [], targetWidth: width)
+            _ = p.analyse(img, time: 0)
+            let a = try XCTUnwrap(p.lastGeometry, "RGBA \(String(describing: width))")
+            XCTAssertEqual([a.sourceWidth, a.sourceHeight, a.contentX, a.contentY], [1398, 2034, 0, 0])
+            XCTAssertEqual(a.contentW, 1144, accuracy: 6)
+            XCTAssertEqual(a.contentH, 2034, accuracy: 8)
+            let q = FrameProcessor(textReader: NullTextReader(), names: [], targetWidth: width)
+            _ = q.analyse(try Pixel420Maker(fullRange: false).make(from: img), time: 0)
+            XCTAssertEqual(q.lastGeometry?.contentW ?? 0, 1144, accuracy: 8, "420 \(String(describing: width))")
+            XCTAssertEqual(q.lastGeometry?.sourceWidth, 1398)
+        }
+    }
 }

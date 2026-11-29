@@ -132,8 +132,14 @@ public final class FrameReader {
 
     /// Anchors, bars and crops; no text is read. `crops` is nil when the frame is not a settled card.
     public func analyse(_ img: RGBAImage, frame: String? = nil, time: Double? = nil) -> (FrameAnalysis, FrameCrops?) {
-        analyse(img, rect: contentRect(img), frame: frame, time: time, darkBackdropFallback: true)
+        let rect = contentRect(img)
+        lastContentRect = rect
+        return analyse(img, rect: rect, frame: frame, time: time, darkBackdropFallback: true)
     }
+
+    /// The content rectangle of the frame last analysed, in that frame's pixels (the replay log's frame-geometry note reads it through
+    /// `FrameProcessor.lastGeometry`). Found anyway by every read, so keeping it costs nothing.
+    public private(set) var lastContentRect: PixelRect?
 
     /// Round 31c: a card whose backdrop is near black in bands (the owner's Nickit CP 212, rows 500 to 681 and 925 to 952 of 2868) has rows that average under `contentRect`'s brightness, more
     /// than the 0.5% of the height it bridges, so the content is cut to the white card alone and the CP above it is never found. Only when the ordinary anchoring found NO CP text and NO HP
