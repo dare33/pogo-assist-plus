@@ -14,6 +14,8 @@ struct FloatingTabBar: View {
 
     /// Room a screen should leave at its bottom so nothing scrolls under the bar.
     static let clearance: CGFloat = 112
+    /// The bar's own widest: the open, tall Duo (669 pt) and an iPad would otherwise push the two tabs to the far edges, with Scan far from both. Narrower screens are unchanged.
+    static let maxWidth: CGFloat = 430
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -30,6 +32,7 @@ struct FloatingTabBar: View {
             }
             .padding(.horizontal, Theme.Space.screen)
             .padding(.bottom, 4)
+            .frame(maxWidth: Self.maxWidth)
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
     }
