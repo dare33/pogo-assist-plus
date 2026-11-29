@@ -26,8 +26,7 @@ final class TapCommandCheckTests: XCTestCase {
 
     func testTheWarningNamesEveryCommandAndSaysWhatToDo() throws {
         let both = try XCTUnwrap(TapCommandCheck.warning(for: [.tapNormal, .tapFast]))
-        XCTAssertTrue(both.contains("\"Pogo scan\"") && both.contains("\"Pogo fast scan\""))
-        XCTAssertTrue(both.contains("Do not say them on this screen"))
+        XCTAssertTrue(both.contains("\"Pogo scan\" and \"Pogo fast scan\"") && both.contains("Do not say them on this screen"))
         XCTAssertTrue(both.contains("Settings > Accessibility > Voice Control > Commands"))
         let one = try XCTUnwrap(TapCommandCheck.warning(for: [.tapFast]))
         XCTAssertTrue(one.contains("\"Pogo fast scan\"") && !one.contains("\"Pogo scan\"") && one.contains("Do not say it"))
@@ -41,7 +40,7 @@ final class TapCommandCheckTests: XCTestCase {
         XCTAssertFalse(TapCommandCheck.setOnOtherScreens(records: [(.swipe, "393x852 iPhone")], current: "440x956 iPhone"), "a swipe set presses nothing")
         XCTAssertTrue(TapCommandCheck.setOnOtherScreens(records: [(.tap, nil)], current: "440x956 iPhone"), "no screen recorded counts as unsafe")
         let w = try XCTUnwrap(TapCommandCheck.warning(for: [], set: true))
-        XCTAssertTrue(w.contains("\"Pogo scan 25\" to \"Pogo scan 5000\"") && w.contains("Do not say them") && w.contains("Settings > Accessibility > Voice Control > Commands"))
+        XCTAssertTrue(w.contains("\"Pogo scan 25\" to \"Pogo scan 5000\"") && w.contains("Do not say them"))
         XCTAssertNil(TapCommandCheck.warning(for: [], set: false))
     }
 
@@ -66,13 +65,26 @@ final class TapCommandCheckTests: XCTestCase {
     }
 
     func testClearingListsExactlyWhatTheWarningFlags() {
-        let voice: [String: [(pace: VoiceCommandFile.Pace, screen: String?)]] = ["Alpha": [(.tapNormal, "440x956 iPhone"), (.swipeFast, "402x874 iPhone")], "Beta": [(.tapFast, "669x951 iPhone")]]
+        let voice: [String: [(pace: VoiceCommandFile.Pace, screen: String?)]] = ["Alpha": [(.tapNormal, "440x956 iPhone"), (.swipeFast, "402x874 iPhone")], "Beta": [(.tapFast, "669x951 iPhone"), (.tapNormal, nil)]]
         let sets: [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]] = ["Alpha": [(.tap, "440x956 iPhone")], "Beta": [(.swipe, "1x1 iPhone")]]
         let current = "669x951 iPhone"
-        let flagged = TapCommandCheck.onOtherScreens(accounts: voice, current: current)
         let cleared = TapCommandCheck.recordsToClear(voice: voice, sets: sets, current: current)
-        XCTAssertEqual(Set(cleared.voice.map { $0.pace }), Set(flagged))
-        XCTAssertEqual(cleared.sets.isEmpty, !TapCommandCheck.setOnOtherScreens(records: sets.values.flatMap { $0 }, current: current))
+        let flaggedByAccount = voice.flatMap { account, records in records.filter { $0.pace.isTap && $0.screen != current }.map { "\(account).\($0.pace.rawValue)" } }
+        XCTAssertEqual(Set(cleared.voice.map { "\($0.account).\($0.pace.rawValue)" }), Set(flaggedByAccount))
+        XCTAssertEqual(Set(flaggedByAccount), ["Alpha.tapNormal", "Beta.tapNormal"])
+        XCTAssertEqual(cleared.sets, ["Alpha"], "Beta's swipe set is this phone's, so Alpha's old tap set can go")
+    }
+
+    func testAnOldTapSetIsOnlyClearedWhenThisPhonesSetExists() {
+        let sets: [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]] = ["A": [(.tap, "440x956 iPhone")], "B": [(.tap, nil)]]
+        let none = TapCommandCheck.recordsToClear(voice: [:], sets: sets, current: "669x951 iPhone")
+        XCTAssertTrue(none.sets.isEmpty, "only old tap sets: nothing says this phone's set was ever made")
+        XCTAssertTrue(TapCommandCheck.setOnOtherScreens(records: sets.values.flatMap { $0 }, current: "669x951 iPhone"), "and it is still flagged")
+        var withSwipe = sets; withSwipe["C"] = [(.swipe, "669x951 iPhone")]
+        XCTAssertEqual(TapCommandCheck.recordsToClear(voice: [:], sets: withSwipe, current: "669x951 iPhone").sets, ["A", "B"])
+        var withTap = sets; withTap["C"] = [(.tap, "440x956 iPhone")]
+        XCTAssertEqual(TapCommandCheck.recordsToClear(voice: [:], sets: withTap, current: "440x956 iPhone").sets, ["B"], "a tap set made for this screen is this phone's set")
+        XCTAssertTrue(TapCommandCheck.recordsToClear(voice: [:], sets: ["A": [(.tap, "440x956 iPhone")], "B": [(.tap, "402x874 iPhone")]], current: "669x951 iPhone").sets.isEmpty)
     }
 
     func testFlaggedScreensAreDistinctAndKeepAMissingOne() {
@@ -85,43 +97,66 @@ final class TapCommandCheckTests: XCTestCase {
         XCTAssertTrue(TapCommandCheck.flaggedScreens(voice: voice, sets: sets, current: "440x956 iPhone").isEmpty)
     }
 
-    // MARK: the warning's words
-
-    func testTheWarningNamesTheScreenItWasMadeForAndThisOne() throws {
-        let w = try XCTUnwrap(TapCommandCheck.warning(for: [.tapNormal], screens: ["440x956 iPhone"], current: "669x951 iPhone", tapAvailable: false))
-        XCTAssertEqual(w, "This command was made for a 440 x 956 iPhone screen, and this screen is 669 x 951: \"Pogo scan\". Do not say it on this screen: the taps are placed for the other screen and can press a button in the game. Delete it in Settings > Accessibility > Voice Control > Commands. This screen uses the swipe commands (the \"Pogo scan\" set) instead.")
-        let pad = try XCTUnwrap(TapCommandCheck.warning(for: [.tapFast], screens: ["1032x1376 iPad"], current: "440x956 iPhone"))
-        XCTAssertTrue(pad.contains("made for a 1032 x 1376 iPad screen, and this screen is 440 x 956:"))
-    }
-
-    func testMixedOrMissingScreensAreNotGuessed() throws {
-        for screens in [["440x956 iPhone", "402x874 iPhone"] as [String?], [nil], ["440x956 iPhone", nil], ["garbled"], []] {
-            let w = try XCTUnwrap(TapCommandCheck.warning(for: [.tapNormal, .tapFast], screens: screens, current: "669x951 iPhone"))
-            XCTAssertTrue(w.hasPrefix("These commands were made for another screen: \"Pogo scan\" and \"Pogo fast scan\"."), "\(screens)")
-            XCTAssertFalse(w.contains("this screen is"))
+    func testLabelsAreParsedStrictly() {
+        XCTAssertEqual(TapCommandCheck.parts(of: "440x956 iPhone")?.size, "440 x 956")
+        XCTAssertEqual(TapCommandCheck.parts(of: "1032x1376 iPad")?.kind, "iPad")
+        for bad in ["440xx956 iPhone", "x440x956 iPhone", "440x956x iPhone", "440x iPhone", "x956 iPhone", "440x956  iPhone", " 440x956 iPhone", "440x956 iPhone ", "440x956", "440x956 Watch", "４４０x956 iPhone", "44a0x956 iPhone", "-440x956 iPhone", "٤٤٠x956 iPhone", ""] {
+            XCTAssertNil(TapCommandCheck.parts(of: bad), "\"\(bad)\"")
         }
     }
 
-    func testTheClosingSentenceFollowsWhetherTapCommandsCanBeMadeHere() throws {
-        let tap = try XCTUnwrap(TapCommandCheck.warning(for: [.tapFast], screens: ["402x874 iPhone"], current: "440x956 iPhone", tapAvailable: true))
-        XCTAssertTrue(tap.hasSuffix("Voice Control > Commands, then make the command again here."))
-        XCTAssertFalse(tap.contains("swipe commands"))
-        let swipe = try XCTUnwrap(TapCommandCheck.warning(for: [.tapFast], screens: ["402x874 iPhone"], current: "466x678 iPhone", tapAvailable: false))
-        XCTAssertTrue(swipe.hasSuffix("Voice Control > Commands. This screen uses the swipe commands (the \"Pogo scan\" set) instead."))
-        XCTAssertFalse(swipe.contains("make the command again"))
-        for w in [tap, swipe] { XCTAssertTrue(w.contains("Do not say it on this screen: the taps are placed for the other screen and can press a button in the game.")) }
-        XCTAssertEqual(TapCommandCheck.warning(for: [.tapFast]), TapCommandCheck.warning(for: [.tapFast], screens: [], current: nil, tapAvailable: true), "the defaults keep the old behaviour")
+    // MARK: the warning's words
+
+    private let safety = "the taps are placed for the other screen and can press a button in the game."
+    private let setPhrases = "the old tap set (\"Pogo scan 25\" to \"Pogo scan 5000\")"
+
+    func testOneSingleCommandOnOneKnownScreen() throws {
+        let w = try XCTUnwrap(TapCommandCheck.warning(for: [.tapNormal], screens: ["440x956 iPhone"], current: "669x951 iPhone"))
+        XCTAssertEqual(w, "This command was made for another screen, 440 x 956: \"Pogo scan\". This screen is 669 x 951. Do not say it on this screen: \(safety) Delete \"Pogo scan\" in Settings > Accessibility > Voice Control > Commands. The commands for this phone come from Get ready to scan, step 2.")
     }
 
-    func testTheActionLabelAndConfirmationFollowTheWarning() throws {
-        XCTAssertEqual(TapCommandCheck.deletedLabel(paces: [.tapFast], set: false), "I've deleted it")
-        XCTAssertEqual(TapCommandCheck.deletedLabel(paces: [.tapFast, .tapNormal], set: false), "I've deleted them")
-        XCTAssertEqual(TapCommandCheck.deletedLabel(paces: [], set: true), "I've deleted them", "the set is several commands")
-        let one = try XCTUnwrap(TapCommandCheck.deletedConfirmation(for: [.tapFast]))
-        XCTAssertEqual(one, "\"Pogo fast scan\". Pogo Assist cannot see Voice Control, so it is taking your word. Confirm only if it no longer appears in Settings > Accessibility > Voice Control > Commands.")
-        let many = try XCTUnwrap(TapCommandCheck.deletedConfirmation(for: [.tapNormal], set: true))
-        XCTAssertTrue(many.hasPrefix("\"Pogo scan\" and the \"Pogo scan\" set (\"Pogo scan 25\" to \"Pogo scan 5000\")."))
-        XCTAssertTrue(many.contains("they no longer appear"))
+    func testTwoSingleCommands() throws {
+        let w = try XCTUnwrap(TapCommandCheck.warning(for: [.tapNormal, .tapFast], screens: ["440x956 iPhone"], current: "669x951 iPhone"))
+        XCTAssertEqual(w, "These commands were made for another screen, 440 x 956: \"Pogo scan\" and \"Pogo fast scan\". This screen is 669 x 951. Do not say them on this screen: \(safety) Delete \"Pogo scan\" and \"Pogo fast scan\" in Settings > Accessibility > Voice Control > Commands. The commands for this phone come from Get ready to scan, step 2.")
+    }
+
+    func testTheSetAloneIsReplacedNotDeleted() throws {
+        let w = try XCTUnwrap(TapCommandCheck.warning(for: [], set: true, screens: ["440x956 iPhone"], current: "669x951 iPhone"))
+        XCTAssertEqual(w, "These commands were made for another screen, 440 x 956: \(setPhrases). This screen is 669 x 951. Do not say them on this screen: \(safety) Get the commands on this phone (Get ready to scan, step 2) and import them: they replace the old set.")
+        XCTAssertFalse(w.contains("Delete"), "the set's phrases may be the valid set once this phone's is imported")
+    }
+
+    func testASingleAndTheSetGetBothRemediesSinglesFirst() throws {
+        let w = try XCTUnwrap(TapCommandCheck.warning(for: [.tapFast], set: true, screens: ["440x956 iPhone"], current: "669x951 iPhone"))
+        XCTAssertEqual(w, "These commands were made for another screen, 440 x 956: \"Pogo fast scan\" and \(setPhrases). This screen is 669 x 951. Do not say them on this screen: \(safety) Delete \"Pogo fast scan\" in Settings > Accessibility > Voice Control > Commands. Get the commands on this phone (Get ready to scan, step 2) and import them: they replace the old set.")
+        XCTAssertFalse(w.contains("Delete \"Pogo scan"), "never the set's phrases")
+    }
+
+    func testMixedMissingUnparsableAndSameSizeScreensAreNotGuessed() throws {
+        let cases: [(screens: [String?], current: String)] = [(["440x956 iPhone", "402x874 iPhone"], "669x951 iPhone"), ([nil], "669x951 iPhone"), (["440x956 iPhone", nil], "669x951 iPhone"),
+                                                              (["garbled"], "669x951 iPhone"), ([], "669x951 iPhone"), (["440x956 iPad"], "440x956 iPhone"), (["440x956 iPhone"], "garbled")]
+        for c in cases {
+            let w = try XCTUnwrap(TapCommandCheck.warning(for: [.tapNormal, .tapFast], screens: c.screens, current: c.current))
+            XCTAssertTrue(w.hasPrefix("These commands were made for another screen: \"Pogo scan\" and \"Pogo fast scan\". Do not say them on this screen: "), "\(c)")
+            XCTAssertFalse(w.contains("This screen is"), "\(c)")
+        }
+    }
+
+    func testTheOldClosingSentencesAreGone() throws {
+        for w in [TapCommandCheck.warning(for: [.tapFast], screens: ["402x874 iPhone"], current: "440x956 iPhone"), TapCommandCheck.warning(for: [], set: true)] {
+            XCTAssertFalse(try XCTUnwrap(w).contains("make the command again"))
+            XCTAssertFalse(try XCTUnwrap(w).contains("swipe commands"))
+        }
+    }
+
+    func testTheActionAndConfirmationFollowWhatIsCleared() throws {
+        XCTAssertEqual(TapCommandCheck.doneLabel, "I've done that")
+        XCTAssertEqual(TapCommandCheck.confirmTitle, "Have you done this?")
+        XCTAssertEqual(TapCommandCheck.confirmButton, "Yes, done")
+        XCTAssertEqual(TapCommandCheck.deletedConfirmation(for: [.tapFast]), "Pogo Assist cannot see Voice Control, so it is taking your word. Confirm only if \"Pogo fast scan\" no longer appears in Settings > Accessibility > Voice Control > Commands.")
+        XCTAssertEqual(TapCommandCheck.deletedConfirmation(for: [.tapNormal, .tapFast]), "Pogo Assist cannot see Voice Control, so it is taking your word. Confirm only if \"Pogo scan\" and \"Pogo fast scan\" no longer appear in Settings > Accessibility > Voice Control > Commands.")
+        XCTAssertEqual(TapCommandCheck.deletedConfirmation(for: [], set: true), "Pogo Assist cannot see Voice Control, so it is taking your word. Confirm only if you have imported the commands made on this phone since the old ones.")
+        XCTAssertEqual(TapCommandCheck.deletedConfirmation(for: [.tapFast], set: true), "Pogo Assist cannot see Voice Control, so it is taking your word. Confirm only if \"Pogo fast scan\" no longer appears in Settings > Accessibility > Voice Control > Commands. Confirm only if you have imported the commands made on this phone since the old ones.")
         XCTAssertNil(TapCommandCheck.deletedConfirmation(for: []))
     }
 }

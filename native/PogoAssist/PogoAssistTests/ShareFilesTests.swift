@@ -219,9 +219,13 @@ final class ScreenInjectionTests: XCTestCase {
     }
     private func has(_ key: String) -> Bool { UserDefaults.standard.data(forKey: key) != nil }
 
-    /// "I've deleted it": the records the warning flags go on every account, nothing else does, and the warning goes at once.
-    @MainActor func testSayingTheOldCommandsAreDeletedClearsExactlyTheFlaggedRecordsOnEveryAccount() throws {
-        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("voiceLast.") { UserDefaults.standard.removeObject(forKey: key) }
+    private func clearStoredVoiceRecords() {
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("voiceLast.") || key.hasPrefix("voiceSet.") { UserDefaults.standard.removeObject(forKey: key) }
+    }
+
+    /// "I've done that": the records the warning flags go on every account, nothing else does, and the warning goes at once. Account A is selected.
+    @MainActor func testSayingItIsDoneClearsExactlyTheFlaggedRecordsOnEveryAccount() throws {
+        clearStoredVoiceRecords()
         // The Duo open tall: no tap screen is checked there, so every tap record made on the phone is for another screen.
         try store(voice: "scanfix-a", .tapNormal, screen: "440x956 iPhone")
         try store(voice: "scanfix-a", .tapFast, screen: nil)
@@ -230,30 +234,64 @@ final class ScreenInjectionTests: XCTestCase {
         try store(voice: "scanfix-b", .tapNormal, screen: "669x951 iPhone")   // made for this screen: stays
         try store(voice: "scanfix-b", .swipeNormal, screen: nil)
         try store(set: "scanfix-a", .tap, screen: "440x956 iPhone")
-        try store(set: "scanfix-b", .swipe, screen: "440x956 iPhone")
+        try store(set: "scanfix-b", .swipe, screen: "669x951 iPhone")
         let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
+        model.account = "scanfix-a"; model.loadVoiceRecord()
         XCTAssertFalse(model.tapAvailable)
+        XCTAssertEqual(model.voiceRecords.keys.sorted { $0.rawValue < $1.rawValue }, [.swipeFast, .tapFast, .tapNormal], "the selected account's records are loaded")
+        XCTAssertNotNil(model.setRecord)
         XCTAssertEqual(model.tapCommandsOnOtherScreens, [.tapNormal, .tapFast])
         XCTAssertNotNil(model.tapCommandWarning)
-        XCTAssertEqual(model.tapDeletedLabel, "I've deleted them")
+        XCTAssertTrue(model.tapDoneAvailable)
         model.forgetTapCommandsOnOtherScreens()
         for gone in ["voiceLast.scanfix-a.tapNormal", "voiceLast.scanfix-a.tapFast", "voiceLast.scanfix-b.tapFast", "voiceSet.scanfix-a"] { XCTAssertFalse(has(gone), gone) }
         for kept in ["voiceLast.scanfix-a.swipeFast", "voiceLast.scanfix-b.tapNormal", "voiceLast.scanfix-b.swipeNormal", "voiceSet.scanfix-b"] { XCTAssertTrue(has(kept), kept) }
+        XCTAssertEqual(model.voiceRecords.keys.map(\.rawValue), ["swipeFast"], "the selected account's shown records follow")
+        XCTAssertNil(model.setRecord)
         XCTAssertNil(model.tapCommandWarning)
-        XCTAssertNil(model.tapDeletedLabel)
+        XCTAssertFalse(model.tapDoneAvailable)
         XCTAssertTrue(model.tapCommandsOnOtherScreens.isEmpty); XCTAssertFalse(model.tapSetOnOtherScreen)
-        // a second press with nothing flagged changes nothing
-        model.forgetTapCommandsOnOtherScreens()
+        model.forgetTapCommandsOnOtherScreens()   // nothing flagged now: changes nothing
         XCTAssertTrue(has("voiceLast.scanfix-b.tapNormal") && has("voiceSet.scanfix-b"))
+    }
+
+    /// Account A holds this phone's (swipe) set, B an old tap set: clearing B's leaves A's, and the set still counts as made.
+    @MainActor func testClearingAnOldTapSetKeepsThisPhonesSetAndTheSetupStep() throws {
+        clearStoredVoiceRecords()
+        try store(set: "scanfix-a", .swipe, screen: "669x951 iPhone")
+        try store(set: "scanfix-b", .tap, screen: "440x956 iPhone")
+        let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
+        model.account = "scanfix-a"; model.loadVoiceRecord()
+        XCTAssertTrue(model.tapSetOnOtherScreen); XCTAssertNotNil(model.tapCommandWarning); XCTAssertTrue(model.commandSetMade)
+        model.forgetTapCommandsOnOtherScreens()
+        XCTAssertFalse(has("voiceSet.scanfix-b")); XCTAssertTrue(has("voiceSet.scanfix-a"))
+        XCTAssertNil(model.tapCommandWarning)
+        XCTAssertTrue(model.commandSetMade)
+        XCTAssertNotNil(model.setRecord)
+    }
+
+    /// With only an old tap set and none for this phone, the warning stays and there is no action: importing this phone's set is what replaces it.
+    @MainActor func testAnOldTapSetAloneIsNotClearedAndOffersNoAction() throws {
+        clearStoredVoiceRecords()
+        try store(set: "scanfix-b", .tap, screen: "440x956 iPhone")
+        let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
+        model.account = "scanfix-a"; model.loadVoiceRecord()
+        XCTAssertNotNil(model.tapCommandWarning)
+        XCTAssertFalse(model.tapDoneAvailable)
+        XCTAssertNil(model.tapDoneQuestion)
+        model.forgetTapCommandsOnOtherScreens()
+        XCTAssertTrue(has("voiceSet.scanfix-b"))
+        XCTAssertNotNil(model.tapCommandWarning)
     }
 
     /// With no warning there is nothing to clear: a tap record made for this screen stays, whatever is pressed.
     @MainActor func testATapRecordForThisScreenIsNeverCleared() throws {
+        clearStoredVoiceRecords()
         try store(voice: "scanfix-a", .tapNormal, screen: "440x956 iPhone")
         try store(set: "scanfix-a", .tap, screen: "440x956 iPhone")
         let model = AppModel(screenSize: phone, isPad: false)
         XCTAssertNil(model.tapCommandWarning)
-        XCTAssertNil(model.tapDeletedLabel)
+        XCTAssertFalse(model.tapDoneAvailable)
         model.forgetTapCommandsOnOtherScreens()
         XCTAssertTrue(has("voiceLast.scanfix-a.tapNormal") && has("voiceSet.scanfix-a"))
     }

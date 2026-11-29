@@ -518,17 +518,26 @@ final class AppModel: ObservableObject {
     }
     var tapCommandWarning: String? {
         TapCommandCheck.warning(for: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen,
-                                screens: TapCommandCheck.flaggedScreens(voice: allVoiceRecords, sets: allSetRecords, current: screenLabel),
-                                current: screenLabel, tapAvailable: tapAvailable)
+                                screens: TapCommandCheck.flaggedScreens(voice: allVoiceRecords, sets: allSetRecords, current: screenLabel), current: screenLabel)
     }
-    /// The action under the warning, and the question it asks first; both nil with no warning.
-    var tapDeletedLabel: String? { tapCommandWarning == nil ? nil : TapCommandCheck.deletedLabel(paces: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen) }
-    var tapDeletedQuestion: String? { TapCommandCheck.deletedConfirmation(for: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen) }
+    /// What "I've done that" would forget: the flagged records, and an old tap set only once this phone's set exists (`TapCommandCheck.recordsToClear`).
+    private var tapRecordsToClear: (voice: [(account: String, pace: VoiceCommandFile.Pace)], sets: [String]) {
+        TapCommandCheck.recordsToClear(voice: allVoiceRecords, sets: allSetRecords, current: screenLabel)
+    }
+    /// The action under the warning: only when there is something it may clear.
+    var tapDoneAvailable: Bool { let r = tapRecordsToClear; return !r.voice.isEmpty || !r.sets.isEmpty }
+    /// The question it asks first, covering exactly what would be forgotten.
+    var tapDoneQuestion: String? {
+        let r = tapRecordsToClear
+        return TapCommandCheck.deletedConfirmation(for: VoiceCommandFile.Pace.allCases.filter { p in r.voice.contains { $0.pace == p } }, set: !r.sets.isEmpty)
+    }
 
-    /// The player says the commands the warning names are deleted in Voice Control (the app cannot see it). Removes exactly the records the warning
-    /// flags, on every account: tap paces and tap sets for another screen. Swipe records and records for this screen stay.
+    /// The player says they did what the warning asked (the app cannot see Voice Control). Forgets exactly `tapRecordsToClear`, on every account. Swipe
+    /// records, records for this screen and an old tap set with no set for this phone stay.
     func forgetTapCommandsOnOtherScreens() {
-        let cleared = TapCommandCheck.recordsToClear(voice: allVoiceRecords, sets: allSetRecords, current: screenLabel)
+        let cleared = tapRecordsToClear
+        // The device caches are plain vars: clearing only other accounts' records publishes nothing else, and the screens would keep a stale warning.
+        objectWillChange.send()
         let defaults = UserDefaults.standard
         for r in cleared.voice { defaults.removeObject(forKey: Keys.voice + r.account + "." + r.pace.rawValue) }
         for a in cleared.sets { defaults.removeObject(forKey: Keys.set + a) }

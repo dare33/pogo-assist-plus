@@ -1,7 +1,8 @@
 import SwiftUI
+import PogoBox
 
-/// The red warning about tap commands made for another screen, with the one way to clear it: the player says the old commands are deleted in Voice
-/// Control. Nothing is shown when there is no warning.
+/// The red warning about tap commands made for another screen, with the one way to clear it: the player says they did what it asks.
+/// Nothing is shown when there is no warning, and the action only when it may clear something.
 struct TapCommandWarningView: View {
     @EnvironmentObject private var model: AppModel
     @State private var asking = false
@@ -10,15 +11,15 @@ struct TapCommandWarningView: View {
         if let warning = model.tapCommandWarning {
             VStack(alignment: .leading, spacing: 8) {
                 Label(warning, systemImage: "exclamationmark.octagon.fill").font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red)
-                if let label = model.tapDeletedLabel {
-                    Button(label) { asking = true }.font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.ink)
+                if model.tapDoneAvailable {
+                    Button(TapCommandCheck.doneLabel) { asking = true }.font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.ink)
                 }
             }
-            .confirmationDialog("Are the old commands deleted?", isPresented: $asking, titleVisibility: .visible) {
-                Button("Yes, they are deleted") { model.forgetTapCommandsOnOtherScreens() }
+            .confirmationDialog(TapCommandCheck.confirmTitle, isPresented: $asking, titleVisibility: .visible) {
+                Button(TapCommandCheck.confirmButton) { model.forgetTapCommandsOnOtherScreens() }
                 Button("Cancel", role: .cancel) {}
             } message: {
-                Text(model.tapDeletedQuestion ?? "")
+                Text(model.tapDoneQuestion ?? "")
             }
         }
     }
