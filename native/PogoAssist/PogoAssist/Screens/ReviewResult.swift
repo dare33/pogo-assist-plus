@@ -178,7 +178,7 @@ private struct ReviewHeader: View {
             }
             progress
             VStack(alignment: .leading, spacing: 10) {
-                stepOne
+                stepOne(read: read)
                 stepTwo(toCheck)
                 stepThree
             }
@@ -207,11 +207,11 @@ private struct ReviewHeader: View {
         .accessibilityLabel("Answered \(ctx.answered) of \(ctx.total)")
     }
 
-    private var stepOne: some View {
+    private func stepOne(read: Int) -> some View {
         HStack(spacing: 12) {
             Text("1").font(.figtree(15, .heavy)).foregroundStyle(accent.onSolid)
                 .frame(width: bigCircle, height: bigCircle).background(Circle().fill(accent.solid)).accessibilityHidden(true)
-            Text(ctx.total == 0 ? "Successful scan" : "Answer \(ReviewFormat.count(ctx.total, "question", "questions"))").paText(.button).foregroundStyle(Theme.ink)
+            Text(ReviewFormat.stepOneTitle(questions: ctx.total, pokemonRead: read)).paText(.button).foregroundStyle(Theme.ink)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if ctx.total > 0 { Text("\(ctx.answered) of \(ctx.total)").font(.figtree(15, .heavy, relativeTo: .subheadline)).monospacedDigit().foregroundStyle(accent.ink) }
         }
