@@ -21,6 +21,8 @@ struct RootView: View {
     @State private var barHidden = false
     /// The Duo's vertical strip exists (`RailReader`): navigation, Scan and the page controls are drawn in it, not along the bottom and in the headers.
     @State private var railActive = false
+    /// Where the system's status icons end, as the window scene reports it (`RailReader`); the rail starts its page controls below it.
+    @State private var railStatusMaxY: CGFloat?
     /// The root container has `WideLayout.minWidth` or more. The tab stacks lay out wide only when the text size also allows it (`WideLayout.lays`).
     @State private var wide = false
     /// A scan that has just ended opened the Scan screen's Done state; the Scan screen closes again when its review ends.
@@ -50,7 +52,10 @@ struct RootView: View {
         }
         .onGeometryChange(for: Bool.self) { WideLayout.isWide($0.size.width) } action: { if wide != $0 { wide = $0 } }
         .environment(\.railActive, railActive)
-        .background(RailReader { if railActive != $0 { railActive = $0 } })
+        .background(RailReader { active, maxY in
+            if railActive != active { railActive = active }
+            if railStatusMaxY != maxY { railStatusMaxY = maxY }
+        })
         .onPreferenceChange(HidesTabBarKey.self) { barHidden = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !barHidden { Color.clear.frame(height: Rail.clearance(active: railActive)) }
@@ -63,13 +68,20 @@ struct RootView: View {
         }
         // Before the theme and the model below (an overlay only sees what is applied outside it), so the controls drawn here get the accent and the `AppModel` the screens that built them would.
         .overlayPreferenceValue(RailKey.self) { entries in
-            if railActive { RailView(entries: entries, tab: $tab, showsNavigation: !barHidden, scanDisabled: model.boxProblem != nil) { scanOpen = true } }
+            if railActive {
+                // The rail's navigation stays on pushed screens (the floating bar hides there), but not on the Scan screen while a scan is read or reviewed. A tab picked on the Scan screen
+                // closes it first: its stack is built from `scanOpen` and `tab`, so switching tabs under it would push it again on the other tab's stack.
+                RailView(entries: entries, tab: Binding(get: { tab }, set: { if scanOpen { scanOpen = false }; tab = $0 }),
+                         showsNavigation: Rail.showsNavigation(scanOpen: scanOpen, live: model.live, reviewing: model.isReviewing),
+                         scanDisabled: Rail.scanDisabled(boxProblem: model.boxProblem != nil, scanOpen: scanOpen),
+                         statusBarMaxY: railStatusMaxY) { scanOpen = true }
+            }
         }
         .themeRoot()
         .environmentObject(model)
         .sheet(item: $model.sheet) { sheet in
             switch sheet {
-            case .settings: SettingsView().environmentObject(model).themeRoot()   // the sheet is attached outside .themeRoot() above, so it does not inherit the accent, help level and toast host; apply them here (the colour scheme follows the window)
+            case .settings: SettingsView().environmentObject(model).environment(\.railActive, false).themeRoot()   // the sheet is attached outside .themeRoot() above, so it does not inherit the accent, help level and toast host; apply them here (the colour scheme follows the window); a sheet's screens keep their own buttons, as the rail only draws the root's
             case .screenshots: ScreenshotImportSheet().environmentObject(model)
             case .diagnostics:
                 ContentView(onLoadSample: { partial in

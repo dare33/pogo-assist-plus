@@ -7,11 +7,38 @@ import SwiftUI
 
 /// Where the rail sits and what it is made of.
 enum Rail {
-    /// How far below the top of the screen the page controls start. Measured on the Duo simulator (iOS 27.2): the status icons fill about the top 150 pt of the
-    /// strip, and no API reports where they end, so this is the measured figure plus a little air.
-    static let controlsTop: CGFloat = 160
+    /// Where the status icons end, measured on a real Duo on 29 Nov 2026 with Voice Control on (the app needs it, and its icon adds a row): about 200 pt down when folded
+    /// and about 110 pt down open wide. These are the floors for where the page controls start, with a little air. The simulator's icons are shorter than the phone's,
+    /// so a figure measured there put the buttons under the icons.
+    static let controlsTopFolded: CGFloat = 212
+    static let controlsTopWide: CGFloat = 124
+    /// How far below the top of the window the page controls start: the floor for the layout (taller than wide is folded, wider than tall is open wide), or, when the
+    /// window scene reports a status bar frame that ends lower than the floor less 8 pt, that bottom edge plus 8 pt. `statusBarMaxY` is nil when nothing was reported.
+    /// A frame that would push the controls past the middle of the window is a strip rather than the icons' block, so it is ignored.
+    static func controlsTop(width: CGFloat, height: CGFloat, statusBarMaxY: CGFloat?) -> CGFloat {
+        let floor = height > width ? controlsTopFolded : controlsTopWide
+        guard let reported = statusBarMaxY, reported + 8 <= height / 2 else { return floor }
+        return max(floor, reported + 8)
+    }
     /// The strip's width on the Duo simulator, used only if the window reports a trailing inset of 0 while the rail is active.
     static let fallbackWidth: CGFloat = 84
+    /// A page button's circle and the gap between two, as the rail's headers lay them out (`IconButton`'s 44 pt target).
+    static let pageButton: CGFloat = 44, pageButtonGap: CGFloat = 8
+    /// The least room under the navigation: the home indicator's inset when there is one, and enough that the Scan circle's edge is never at the screen's edge.
+    static let navigationBottom: CGFloat = 20
+    /// The navigation block's height: two tabs (40 pt icon, 2 pt gap, about 14 pt label), the 64 pt Scan circle and the 10 pt gaps between the three.
+    static let navigationHeight: CGFloat = 2 * (40 + 2 + 14) + 64 + 2 * 10
+    /// How many page buttons fit between the top inset and the navigation.
+    static func pageButtonsThatFit(height: CGFloat, top: CGFloat, bottomInset: CGFloat) -> Int {
+        let free = height - top - max(bottomInset, navigationBottom) - navigationHeight
+        guard free >= pageButton else { return 0 }
+        return Int((free + pageButtonGap) / (pageButton + pageButtonGap))
+    }
+    /// The rail's navigation shows whenever the rail does, on pushed screens too, except on the Scan screen while a scan is being read or reviewed: leaving then would
+    /// switch the screen under a running read (the system Back is still there to leave it).
+    static func showsNavigation(scanOpen: Bool, live: Bool, reviewing: Bool) -> Bool { !(scanOpen && (live || reviewing)) }
+    /// The Scan circle is inert when the box has a problem and on the Scan screen itself.
+    static func scanDisabled(boxProblem: Bool, scanOpen: Bool) -> Bool { boxProblem || scanOpen }
     /// Room a screen leaves at its bottom for the floating tab bar; none when the navigation is in the rail instead.
     static func clearance(active: Bool) -> CGFloat { active ? 0 : FloatingTabBar.clearance }
 }
@@ -36,13 +63,13 @@ extension EnvironmentValues {
 
 // MARK: detecting the strip
 
-/// Reports whether the system's vertical bar is on the trailing edge. Read from the window scene's traits (as `ScreenReader` reads the idiom) when the window
+/// Reports whether the system's vertical bar is on the trailing edge, and where the status bar's frame ends. Read from the window scene's traits (as `ScreenReader` reads the idiom) when the window
 /// lays out or its safe area changes, which happens again when the Duo is folded, opened or rotated. Never active below iOS 27.1, where the trait does not exist.
 struct RailReader: UIViewRepresentable {
-    var report: (Bool) -> Void
+    var report: (Bool, CGFloat?) -> Void
 
     final class ReaderView: UIView {
-        var report: (Bool) -> Void = { _ in }
+        var report: (Bool, CGFloat?) -> Void = { _, _ in }
         override func didMoveToWindow() { super.didMoveToWindow(); read() }
         override func layoutSubviews() { super.layoutSubviews(); read() }
         override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); read() }
@@ -57,7 +84,9 @@ struct RailReader: UIViewRepresentable {
                     let inset = window.effectiveUserInterfaceLayoutDirection == .rightToLeft ? window.safeAreaInsets.left : window.safeAreaInsets.right
                     active = scene.traitCollection.verticalBarEdge == .trailing && inset > 0
                 }
-                self.report(active)
+                // How far down the system's status icons run, for `Rail.controlsTop`. Through the scene, which is where the status bar manager lives.
+                let frame = scene.statusBarManager?.statusBarFrame ?? .zero
+                self.report(active, frame.height > 0 ? frame.maxY : nil)
             }
         }
     }
@@ -140,6 +169,8 @@ struct RailView: View {
     @Binding var tab: AppTab
     var showsNavigation: Bool
     var scanDisabled: Bool
+    /// Where the system's status icons end (`RailReader`), nil when it reported nothing.
+    var statusBarMaxY: CGFloat?
     var onScan: () -> Void
 
     var body: some View {
@@ -147,12 +178,12 @@ struct RailView: View {
             let width = g.safeAreaInsets.trailing > 0 ? g.safeAreaInsets.trailing : Rail.fallbackWidth
             VStack(spacing: 8) {
                 // Page controls first, so VoiceOver reads them before the navigation.
-                VStack(spacing: 8) { ForEach(Array(RailEntries.visible(entries).enumerated()), id: \.offset) { $0.element.view } }
-                    .padding(.top, Rail.controlsTop)
+                VStack(spacing: Rail.pageButtonGap) { ForEach(Array(RailEntries.visible(entries).enumerated()), id: \.offset) { $0.element.view } }
+                    .padding(.top, Rail.controlsTop(width: g.size.width, height: g.size.height, statusBarMaxY: statusBarMaxY))
                 Spacer(minLength: 0)
                 if showsNavigation {
                     RailNavigation(tab: $tab, scanDisabled: scanDisabled, onScan: onScan)
-                        .padding(.bottom, max(g.safeAreaInsets.bottom, 8))
+                        .padding(.bottom, max(g.safeAreaInsets.bottom, Rail.navigationBottom))
                 }
             }
             .frame(width: width)
@@ -165,7 +196,7 @@ struct RailView: View {
     }
 }
 
-/// My Pokémon, Scan and Pogo Hub stacked for the rail. The same buttons as `FloatingTabBar`, with the same labels and identifiers, sized for the 84 pt strip.
+/// My Pokémon, Pogo Hub and Scan stacked for the rail, Scan at the bottom where the thumb rests. The same buttons as `FloatingTabBar`, with the same labels and identifiers, sized for the 84 pt strip.
 struct RailNavigation: View {
     @Binding var tab: AppTab
     var scanDisabled: Bool
@@ -175,8 +206,8 @@ struct RailNavigation: View {
     var body: some View {
         VStack(spacing: 10) {
             tabButton("My Pokémon", "square.grid.2x2", .box, identifier: "tab-box")
-            scanButton
             tabButton("Pogo Hub", "line.3.horizontal", .next, identifier: "tab-next")
+            scanButton
         }
     }
 
