@@ -186,8 +186,9 @@ Then, the comparison is three commands (from `native/PogoReader`, after `swift b
   `--range full` for full range) and goes through `FrameProcessor` exactly as the extension would.
 - `--synthetic N` generates N full-size (1320x2868) frames drawn with CoreGraphics and runs them through
   the pixel-buffer path: memory and timing without any real clip. `--save-synthetic DIR` writes them as PNGs.
-  `SyntheticScreen.drawNineSixteen` draws the 9:16 appraisal layout in a 1398 x 2034 frame (black strip, blue-gradient card, teal bar; a Lucky variant
-  with the extra line and both bar ends covered; a fainted variant; a lettering-only variant) for the tests; `pogo-read` does not use it.
+  `SyntheticScreen.drawNineSixteen` draws the 9:16 appraisal layout in a 1398 x 2034 frame (black strip, blue-gradient card, appraisal stamp, a teal bar at the
+  colours measured on the corpus; a Lucky variant with the extra line and both bar ends covered; fainted, damaged, part-filled and stripe options; no-bar and
+  lettering-only variants) for the tests; `pogo-read` does not use it.
 - `--verbose` prints one line per frame (text read, confidence, flags). `--limit N` stops after N frames.
   `--no-vision` replaces Vision with a reader that reads nothing (the memory of everything else);
   `--vision-fast` uses Vision's fast level; `--cp-padding X` and `--cp-digits-only` vary the CP crop.
@@ -367,18 +368,24 @@ Reading:
 - A frame with a centred CP but no HP bar (a special-background or buddy card, a Lucky nicknamed one: the HP
   bar is absent or a muted colour) is read for the CP alone (flag `no-hp-bar`, no name). JS drops these.
 - The 9:16 layout (Pokémon GO run in a 9:16 area, about 1144 x 2034 of a 1398 x 2034 screen, left-aligned beside a black strip: the
-  foldable iPhone Duo). The appraisal's blue gradient covers the card lower down and tints the HP bar teal (about 41/159/141, 30/140/138
-  on a Lucky card), which `isGreen` rejects (green minus blue is 18 to 1 against its 16), so no name or HP was read: a real scan paged
-  correctly and registered nothing. Three searches run only when `findHpBar` found nothing and the CP is centred, in this order, and each
-  bar is trusted only when the HP text under it parses (`damagedBar` in the analysis, as for a damaged bar): `findTealHpBar` (a run of
-  teal at least 20% of the content width, a band 0.4 to 1.1% tall, 16 to 36% in from the left, centred between 38 and 62%; a Lucky
-  card shows its middle only, 27 to 64%, because the appraisal stamp and the team leader's head cover its ends; the green "LUCKY
-  POKÉMON" lettering never holds a run that long), `findFaintBar` (a fainted card: the empty track, a few units darker than the card
-  above and below it, 50 to 62% of the way down, with the same shape rules; the card is a gradient, so it is compared with the mean of
-  the rows above and below, and with each) and then `findDamagedHpBar`. The constants and the values they were measured from are in
-  the doc comments of `Layout.swift`. On such a bar (`nineSixteenBar` in the analysis) the Lucky second look also accepts a name
-  followed by a nickname ("Name ☆50"): that is what a Lucky nicknamed card shows. Not changed: the phone and iPad paths (every earlier
-  fixture reads identically; a card with CP hidden by a tall sprite is not tried on this layout) and the CP masks (a Mega's pink CP).
+  foldable iPhone Duo). The appraisal's blue gradient covers the card lower down and tints the HP bar teal. Read the way the reader reads
+  it (750 wide through 4:2:0; 174 corpus frames, the middle 80% of the bar), an ordinary card's bar is 53 to 55 / 163 to 164 / 146 to 148
+  (green minus blue 15 to 18 against the 16 `isGreen` needs, so it fails on most frames by a unit) and a Lucky card's 42 to 44 / 144 to
+  145 / 144 to 146; the ends of a run reach green minus red 46 and blue minus green 10. No name or HP was read: a real scan paged
+  correctly and registered nothing. Order of the searches in `FrameReader.analyse`: the green search; then the damaged-bar search exactly as
+  before; and only when both found nothing, the content rectangle's width over its height is 0.54 to 0.59 (`nineSixteenAspect`; the 9:16 game
+  is 0.5625, a phone about 0.46, an iPad 0.66 to 0.75) and the CP is centred: `findTealHpBar` (a run of teal at least 20% of the content
+  width, a band 0.4 to 1.1% tall, 16 to 36% in from the left, centred between 34% and 62%; a Lucky card shows its middle only, 27 to 64%,
+  because the appraisal stamp and the team leader's head cover its ends; the green "LUCKY POKÉMON" lettering never holds a run that long),
+  then `findFaintBar` (a fainted card: the empty track, a few units darker than the card above and below it, 50 to 62% of the way down, a run
+  that ends inside 10 to 90% of the width and is 20 to 60% wide). A bar placed by either is trusted only when the HP text under it parses
+  (`damagedBar` in the analysis, as for a damaged bar). So the phone and iPad paths are the ones they were by construction: a frame outside
+  that shape never reaches the new searches and the damaged-bar search comes before them. A 16:9 iPhone held in portrait has the same shape
+  as the 9:16 game and would take the new searches too; untested. On such a bar (`nineSixteenBar` in the analysis) the Lucky second look also
+  accepts a name followed by a nickname ("Name ☆50", what a Lucky nicknamed card shows) under `nicknameFollowsName`: an exact match, the
+  species at the START of the read, and nothing after it that is a species or a regional or Mega word. The constants and the values they
+  were measured from are in the doc comments of `Layout.swift`. Not changed: the CP masks (a Mega's pink CP reads 4382 on about half the
+  frames of one card and the voted row is right).
 - HP and CP reads whose letters are on the wrong side of the figures (Vision reading a crop upside down:
   `dH 99 / 99`) are no read.
 - Nidoran: if Vision reads the gender symbol the sex is taken from it; otherwise the sex whose stats fit the
@@ -481,9 +488,15 @@ reader sees one frame in four and 21 Pokemon on screen for 1.2 s each are never 
 - An unreadable reading, a neutral name-only reading of the Pokemon on screen, and another unreadable reading still chain
   into one separator run (the neutral reading neither extends nor breaks it).
 - Cards without an HP bar (special backgrounds, a Lucky nicknamed one) are listed by CP only (`(name not read)`).
-- On the 9:16 layout (the Duo) a card whose CP a tall sprite covers is not tried by the teal or fainted search (they need a centred CP, so that a screen that is not
-  a card gets the reading it always had). A fainted Lucky card is found by `findFaintBar` on one recording: its track is 12 to 16 units under the card, close to the
-  threshold. Nothing about that layout has run on a device.
+- On the 9:16 layout (the Duo) a card whose CP a tall sprite covers is not tried by the teal or fainted search (they need a centred CP, so that a screen that
+  is not a card gets the reading it always had).
+- A fainted card in the 9:16 layout is found by `findFaintBar` on a best-effort basis: its track is only 9 to 12 under the card (and 4 under the row below it) on
+  the one recording it was measured on, with the thresholds at those minima (a threshold one higher loses every such frame), so it may read on some frames of a
+  card and not others. It sits behind the HP-text guard and the 9:16 gate.
+- A damaged card in the 9:16 layout whose bar is yellow or red (roughly 20 to 50% HP and below) gets no bar from any search and comes out as "name not read":
+  the damaged-bar search samples the card at 6 to 18% and 82 to 94% of the width, where the appraisal stamp and the team leader sit in this layout, and the
+  green search no longer sees the bar once it is not green. Not fixed.
+- Nothing about the 9:16 layout has run on a device.
 - A damaged HP bar shorter than a row of green type icons can lose to the icons, as in the JS reader; the looser green
   test (margins 10 and 16, needed for the iPad's muted bar through 4:2:0) may make it more likely. Untested.
 - About 10 correct CP reads that Vision splits ("CP199 9", "CP19 66") are now no reads, and a read below 10 is none:
