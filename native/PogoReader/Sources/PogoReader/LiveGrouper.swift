@@ -2,6 +2,8 @@ import Foundation
 
 /// One Pokémon as the phone shows it: what the live list displays and the extension writes out.
 public struct LiveRow: Codable, Equatable {
+    /// The name of a row for a card whose name could not be read (one place, so the app counts named rows by the same text the grouper writes).
+    public static let nameNotRead = "(name not read)"
     public var index: Int
     public var name: String
     public var cp: Int?
@@ -381,7 +383,7 @@ public struct LiveGrouper {
         guard u.duration >= Tuning.unnamedMinSeconds - 1e-9 else { return }
         if !u.startedAfterSwipe, let p = finished.last, let pc = p.cp, cpRelated(u.topCp, pc) { return }
         if let n = next, !swipeBeforeNext, cpRelated(u.topCp, n.topCp) || makeRow(n, index: 0).cp.map({ cpRelated(u.topCp, $0) }) == true { return }
-        finished.append(LiveRow(index: finished.count + 1, name: "(name not read)", cp: u.topCp, hp: nil, ivs: nil, frames: u.frames, flags: ["name-not-read"],
+        finished.append(LiveRow(index: finished.count + 1, name: LiveRow.nameNotRead, cp: u.topCp, hp: nil, ivs: nil, frames: u.frames, flags: ["name-not-read"],
                                 firstFrame: u.firstFrame, lastFrame: u.lastFrame, firstTime: u.firstT, lastTime: u.lastT))
     }
 

@@ -8,7 +8,7 @@ import CoreVideo
 /// first met raw iPad frames.
 final class FormatParityTests: XCTestCase {
     private let spec = SyntheticScreen.Spec(name: "Staraptor", cp: 1984, hp: 140, ivs: IVs(atk: 15, def: 12, hp: 12))
-    private let sizes = [(1320, 2868), (1488, 2266), (1301, 2147)]
+    private let sizes = [(1320, 2868), (1488, 2266), (1301, 2147), (1398, 2034)]
 
     private func meanAbsDiff(_ a: RGBAImage, _ b: RGBAImage) -> Double {
         XCTAssertEqual(a.width, b.width); XCTAssertEqual(a.height, b.height)
