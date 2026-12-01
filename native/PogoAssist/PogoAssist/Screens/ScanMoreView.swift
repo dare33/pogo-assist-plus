@@ -7,6 +7,8 @@ import PogoReader
 struct ScanMoreView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.accent) private var accent
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.railActive) private var railActive
 
     var body: some View {
         ScrollView {
@@ -30,6 +32,12 @@ struct ScanMoreView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        // On the Duo the bar's Back is not seen and the bar holds nothing else, so Back is drawn in the rail and the empty bar goes.
+        .toolbar(railActive ? .hidden : .automatic, for: .navigationBar)
+        .railEscape { dismiss() }
+        .overlay(alignment: .topLeading) {
+            RailControls { IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() } } inline: { EmptyView() }
+        }
         .hidesTabBar()
     }
 

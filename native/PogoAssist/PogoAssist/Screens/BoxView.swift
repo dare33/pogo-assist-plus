@@ -89,6 +89,8 @@ struct BoxView: View {
         .hidesTabBar(searching)
         // Leaving for a species list or a Pokémon ends the typing, so coming back does not bring the keyboard up over the list (iOS 27 gives the field its focus back).
         .onDisappear { searching = false }
+        // The rail's navigation stays up while typing, so a tab picked then must not leave the keyboard over the other tab.
+        .onChange(of: active) { _, now in if !now { searching = false } }
         .navigationDestination(for: String.self) { PokemonDetailView(id: $0) }
         .navigationDestination(for: CopyRoute.self) { PokemonDetailView(id: $0.id, initialLeague: $0.league) }
         .navigationDestination(for: SpeciesRoute.self) { SpeciesListView(route: $0, store: store) }

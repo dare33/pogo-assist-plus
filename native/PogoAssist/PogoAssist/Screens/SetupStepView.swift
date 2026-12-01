@@ -9,6 +9,7 @@ struct SetupStepView: View {
     let step: Int
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.railActive) private var railActive
     @Environment(\.accent) private var accent
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
@@ -19,6 +20,12 @@ struct SetupStepView: View {
         })
         .navigationTitle("Step \(step) of \(SetupProgress.count)")
         .navigationBarTitleDisplayMode(.inline)
+        // On the Duo the bar's Back is not seen: it is drawn in the rail (the "Step N of 6" title stays in the bar).
+        .navigationBarBackButtonHidden(railActive)
+        .railEscape { dismiss() }
+        .overlay(alignment: .topLeading) {
+            RailControls { IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() } } inline: { EmptyView() }
+        }
         .hidesTabBar()
         .onAppear { model.setup.refresh() }
         .onChange(of: phase) { _, p in if p == .active { model.setup.refresh() } }
