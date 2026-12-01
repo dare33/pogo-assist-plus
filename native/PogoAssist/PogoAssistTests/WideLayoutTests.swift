@@ -33,19 +33,20 @@ final class WideLayoutTests: XCTestCase {
         XCTAssertFalse(ends(45, true, 423, notice: true))   // a waiting scan stays the first thing on the screen
     }
 
-    /// One rule decides the scroll when the options open or close or the heights arrive, so two scrolls never compete.
+    /// One rule decides the scroll when the options open or close, the heights arrive or a notice arrives, so two scrolls never compete.
     func testTheScanScreensScrollRule() {
         typealias G = ScanView.ScrollGoal
-        func goal(_ editingChanged: Bool, _ cardEnd: Bool, _ wasCardEnd: Bool, armed: Bool = true) -> G? {
-            ScanView.scrollGoal(editingChanged: editingChanged, cardEnd: cardEnd, wasCardEnd: wasCardEnd, armed: armed)
+        func goal(_ editingChanged: Bool, _ cardEnd: Bool, pending: Bool = true, notice: Bool = false) -> G? {
+            ScanView.scrollGoal(editingChanged: editingChanged, cardEnd: cardEnd, pending: pending, noticeArrived: notice)
         }
-        XCTAssertEqual(goal(true, true, false), .cardEnd)    // the options open and the old heights already say "end": the end, not the top
-        XCTAssertEqual(goal(false, true, false), .cardEnd)   // the heights arrive a pass after the options opened
-        XCTAssertEqual(goal(true, false, false), .top)       // the options open and fit, or close
-        XCTAssertEqual(goal(true, false, true), .top)        // Done pressed from the card's end
-        XCTAssertEqual(goal(false, false, true), .top)       // the end is no longer needed (the card grew past the screen)
-        XCTAssertNil(goal(false, false, false))
-        XCTAssertNil(goal(false, true, false, armed: false)) // the card grew while typing: nothing moves
+        XCTAssertEqual(goal(true, true), .cardEnd)              // the options open and the old heights already say "end": the end, not the top
+        XCTAssertEqual(goal(false, true), .cardEnd)             // the heights arrive a pass after the options opened, or the card grew (another kind chosen)
+        XCTAssertEqual(goal(true, false), .top)                 // the options open and fit
+        XCTAssertEqual(goal(true, false, pending: false), .top) // the options close
+        XCTAssertNil(goal(false, false))                        // nothing that matters changed, or the end stopped being needed: nothing moves
+        XCTAssertNil(goal(false, true, pending: false))         // the keyboard has been up: a card that grows while typing does not move
+        XCTAssertNil(goal(false, false, pending: false))
+        XCTAssertEqual(goal(false, false, notice: true), .top)  // a waiting scan arrives: it is brought into view
     }
 
     func testThresholdSeparatesTheTargetWindows() {

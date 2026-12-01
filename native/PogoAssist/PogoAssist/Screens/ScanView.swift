@@ -64,18 +64,18 @@ struct ScanView: View {
     static func showsCardEnd(free: CGFloat, editing: Bool, panel: CGFloat, height: CGFloat, notice: Bool) -> Bool {
         editing && !notice && free < markMinEditing && panel > 0 && panel + bottomGap + 8 <= height
     }
-    /// Where the start screen scrolls to when `editing` or `cardEnd` changes; nil leaves it where it is. One rule for both changes, so no two scrolls compete:
-    /// the card's end while the open options need it; the top when the options open or close, or stop needing the end. The end is shown only while `armed`
-    /// (the options have just opened), so a card that grows while a field is being typed in does not move under the keyboard.
+    /// Where the start screen scrolls to when `editing`, `cardEnd` or the notice changes; nil leaves it where it is. One rule for all of them, so no two scrolls compete:
+    /// the card's end while the open options need it and it is still `pending`; the top when the options open or close, or a notice arrives. `pending` runs from the
+    /// options opening until they close or the keyboard comes up (`endPending`), so nothing moves under a field that is being typed in.
     enum ScrollGoal: Equatable { case top, cardEnd }
-    static func scrollGoal(editingChanged: Bool, cardEnd: Bool, wasCardEnd: Bool, armed: Bool) -> ScrollGoal? {
-        if cardEnd { return armed ? .cardEnd : nil }
-        return (editingChanged || wasCardEnd) ? .top : nil
+    static func scrollGoal(editingChanged: Bool, cardEnd: Bool, pending: Bool, noticeArrived: Bool) -> ScrollGoal? {
+        if cardEnd { return pending ? .cardEnd : nil }
+        return (editingChanged || noticeArrived) ? .top : nil
     }
-    private struct ScrollKey: Equatable { var editing: Bool, cardEnd: Bool }
+    private struct ScrollKey: Equatable { var editing: Bool, cardEnd: Bool, notice: Bool }
     @State private var panelHeight: CGFloat = 0
-    /// True from the options opening until the card's end has been shown or a moment has passed (`scrollGoal`).
-    @State private var endArmed = false
+    /// True from the options opening until they close or the keyboard comes up (`scrollGoal`).
+    @State private var endPending = false
     private var words: ScanWords { ScanWords.current(model) }
     private var visibleSteps: [Int] { ScanSteps.visible(raw: hiddenRaw, help: help) }
     /// The button can start a scan: not while editing, and a Full scan needs its count first.
@@ -153,18 +153,18 @@ struct ScanView: View {
             // Leaving the options would otherwise keep the scroll position the long options panel and the keyboard left behind.
             // And the options open and too tall for the screen: show the end of the card, where "Done" is. One handler for both changes (`scrollGoal`): the heights `cardEnd` is worked
             // out from can be the closed card's in the pass `editing` changes and the open card's a pass later, and either way the last word is this rule's.
-            .onChange(of: ScrollKey(editing: editing, cardEnd: cardEnd), initial: true) { old, now in
-                if now.editing, !old.editing || old == now {
-                    endArmed = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { endArmed = false }
-                }
-                let armed = endArmed || (now.editing && (!old.editing || old == now))
-                switch Self.scrollGoal(editingChanged: old.editing != now.editing, cardEnd: now.cardEnd, wasCardEnd: old.cardEnd, armed: armed) {
+            .onChange(of: ScrollKey(editing: editing, cardEnd: cardEnd, notice: notice), initial: true) { old, now in
+                // `old == now` only on the first call. The state is written for the later calls and the same value used in this one.
+                let opening = now.editing && (!old.editing || old == now)
+                let pending = now.editing && (endPending || opening)
+                if endPending != pending { endPending = pending }
+                switch Self.scrollGoal(editingChanged: old.editing != now.editing, cardEnd: now.cardEnd, pending: pending, noticeArrived: now.notice && !old.notice) {
                 case .cardEnd: withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .bottom) }
                 case .top: withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .top) }
                 case nil: break
                 }
             }
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in endPending = false }
             }
         }
         #if DEBUG
