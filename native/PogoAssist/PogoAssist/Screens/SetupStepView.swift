@@ -237,9 +237,7 @@ private struct SetupStepBody: View {
     }
 
     @ViewBuilder private var commandAction: some View {
-        if let warning = model.tapCommandWarning {
-            Label(warning, systemImage: "exclamationmark.octagon.fill").font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red)
-        }
+        TapCommandWarningView()
         PillButton(model.setRecord == nil ? "Get the commands" : "Get the commands again", systemImage: "square.and.arrow.up", style: model.setRecord == nil ? .tint : .plain) { Task { await model.getCommandSet() } }
         if let warning = model.commandWarning {
             Label(warning, systemImage: "exclamationmark.triangle.fill").font(.secondary).foregroundStyle(Theme.orangeInk)

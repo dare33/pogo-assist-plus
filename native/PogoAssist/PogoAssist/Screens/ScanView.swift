@@ -367,9 +367,7 @@ struct ScanView: View {
             Text(warning).font(.secondary).foregroundStyle(Theme.orangeInk)
             Text("The scan ends by itself only with the commands: get them first (Get ready to scan, step 2). Until then nothing ends the scan but you, from the red bar.").font(.secondary).foregroundStyle(Theme.muted)
         }
-        if let warning = model.tapCommandWarning {
-            Label(warning, systemImage: "exclamationmark.octagon.fill").font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red)
-        }
+        TapCommandWarningView()
         if model.endedWithoutFinish {
             Text("The last broadcast stopped without finishing. Its readings will be offered for review.").font(.secondary).foregroundStyle(Theme.muted)
         }

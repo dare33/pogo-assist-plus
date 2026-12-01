@@ -78,6 +78,7 @@
 		767B78A46C867ABB726341EE /* ReviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B6DEECAE9AEEE1B12422CB7 /* ReviewView.swift */; };
 		76F25EFCEF98BDD626FAB8B1 /* HubRocketSquadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 44739F157261B7A55B07D01D /* HubRocketSquadTests.swift */; };
 		796DF778EA29A167B2C71912 /* GameSearchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F5643EEE3DE56512164B3FA /* GameSearchTests.swift */; };
+		79D3132B7C25DB6ED0262212 /* TapCommandWarningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B95CCD3FDA21DF050B9118F9 /* TapCommandWarningView.swift */; };
 		7A140B20E9B69E826D7A837B /* HubPvPSquadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 272C46D0764D4B5A0E23F600 /* HubPvPSquadTests.swift */; };
 		7CE515CC3FBC4D451039C8A6 /* MakeScansBetterSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C881F4F54D4A9282CDECA8E /* MakeScansBetterSheet.swift */; };
 		7F3047FDFA95DF9EFE86B474 /* PogoImport in Frameworks */ = {isa = PBXBuildFile; productRef = B41070E51767E3888426C3F8 /* PogoImport */; };
@@ -329,6 +330,7 @@
 		B688913DD33FFE4F9A7B0B21 /* HubView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubView.swift; sourceTree = "<group>"; };
 		B79BED1C304CA088B36F393B /* HubTypeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HubTypeScreen.swift; sourceTree = "<group>"; };
 		B7BBE6B4B350600CD9DBB146 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B95CCD3FDA21DF050B9118F9 /* TapCommandWarningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TapCommandWarningView.swift; sourceTree = "<group>"; };
 		BD831CBF024D1289A1E33174 /* PokemonPageScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PokemonPageScreenshotTests.swift; sourceTree = "<group>"; };
 		BF1DB9FF783040B246467AE4 /* MyPokemonScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MyPokemonScreenTests.swift; sourceTree = "<group>"; };
 		C1DE7A75803B1C92E4B63AF8 /* Identifiers.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Identifiers.xcconfig; sourceTree = "<group>"; };
@@ -564,6 +566,7 @@
 				769F24027EB56D5A4BB8154F /* ScanMark.swift */,
 				A84AAC6657D7F38F091512E3 /* SquadPieces.swift */,
 				2F13DDABFB49A0CC93164BF0 /* SVGGlyph.swift */,
+				B95CCD3FDA21DF050B9118F9 /* TapCommandWarningView.swift */,
 				1FFAC0B18897FB5A85E55764 /* Theme.swift */,
 				EEE84346ABF38B9C9DFB8259 /* Toast.swift */,
 				B6261F1BB3C75D905222CC61 /* Typography.swift */,
@@ -1000,6 +1003,7 @@
 				917E22E66B4CFD07B58289FC /* SquadKeeper.swift in Sources */,
 				57952EB0200264CC2620492C /* SquadPieces.swift in Sources */,
 				53E565D8D2134740F880785D /* StateModel.swift in Sources */,
+				79D3132B7C25DB6ED0262212 /* TapCommandWarningView.swift in Sources */,
 				408EA44B6D0FF7B3E6449FDA /* Theme.swift in Sources */,
 				C65013B44F62BBA96FF5B144 /* Toast.swift in Sources */,
 				DF232EF5A04B4ADA4B79527B /* Typography.swift in Sources */,
