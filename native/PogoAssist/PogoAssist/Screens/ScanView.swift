@@ -43,7 +43,7 @@ struct ScanView: View {
         #endif
     }
     @StateObject private var markTrigger = BroadcastTrigger()
-    /// Heights of the banner, the setup line and the panel (`FixedHeights`): what the mark button has left to share, so it can shrink on a short phone instead of pushing "Show less" off the screen.
+    /// Heights of the notices, the banner, the setup line, the command line and the panel (`FixedHeights`): what the mark button has left to share, so it can shrink on a short phone instead of pushing "Show less" off the screen.
     @State private var fixedHeights: CGFloat = 0
     @State private var confirmDiscardWaiting = false
 
@@ -52,6 +52,12 @@ struct ScanView: View {
     /// Free space between the bottom of the content and the screen edge.
     private static let bottomGap: CGFloat = 20
     private static let markMax: CGFloat = 240, markMin: CGFloat = 200
+    /// With the options open the button gives way, down to this, so the whole options card is on the screen (Greg, 1 Dec 2026). Still the largest thing on the screen.
+    static let markMinEditing: CGFloat = 120
+    /// A screen this short (the iPhone Duo, folded or open and wide) gets the one-line banner.
+    static let shortScreen: CGFloat = 720
+    /// The mark button's size for the free height `free`. Pure, so the rule can be tested.
+    static func markSize(free: CGFloat, editing: Bool) -> CGFloat { max(editing ? markMinEditing : markMin, min(markMax, free)) }
     private var words: ScanWords { ScanWords.current(model) }
     /// The "?": the pages the person has hidden stay hidden; with all of them hidden it shows them all again.
     private func showSteps() {
@@ -66,17 +72,17 @@ struct ScanView: View {
 
     var body: some View {
         GeometryReader { geo in
-            // 240 pt when the card fits under it; down to 200 pt only when the screen is too short for the card (Greg, 7 Oct 2026: "Show less" fully visible).
+            // 240 pt when the card fits under it; down to 200 pt only when the screen is too short for the card (Greg, 7 Oct 2026: "Show less" fully visible), and down to 120 pt with the options open.
             // The scroll view runs on under the home indicator, so the card ends `bottomGap` above the screen edge (Greg, 7 Oct 2026: move the cards lower); the height it has is the safe height plus that inset.
             let height = geo.size.height + geo.safeAreaInsets.bottom
-            let markSize = max(Self.markMin, min(Self.markMax, height - fixedHeights - 8 - Self.bottomGap - 2 * Self.markGap))
+            let markSize = Self.markSize(free: height - fixedHeights - 8 - Self.bottomGap - 2 * Self.markGap, editing: editing)
             ScrollViewReader { proxy in
             ScrollView {
                 // No automatic gaps: the start screen's spacers share the free height, and their minimum is the gap, so a full card costs no more than it must.
                 VStack(spacing: 0) {
                     if !SharedStore.containerAvailable {
                         Panel(tint: .orange) { Text("The app group is not available, so a scan cannot reach the app. Check Signing and Capabilities on both targets.")
-.font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red) }.padding(.bottom, 20)
+.font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red) }.padding(.bottom, 20).measured()
                     }
                     if let w = model.waitingScan, !model.live {
                         // A scan kept on the phone is not open yet (its account or box was not ready, or the app was closed before it was saved): nothing new starts until it is dealt with.
@@ -91,7 +97,7 @@ struct ScanView: View {
                                     PillButton("Discard it", style: .plain, isDestructive: true) { confirmDiscardWaiting = true }.accessibilityIdentifier("waiting-scan-discard")
                                 }
                             }
-                        }.padding(.bottom, 20)
+                        }.padding(.bottom, 20).measured()   // counted, or the mark button keeps a size the screen has no room for
                     }
                     if model.live {
                         markButton(size: Self.markMax).padding(.top, 24).padding(.bottom, 20)
@@ -101,7 +107,7 @@ struct ScanView: View {
                         // A scan has ended and is waiting for the person: its Done state, not the start screen.
                         ScanDoneView()
                     } else {
-                        SetupBanner { setupPage = .checklist }.measured()
+                        SetupBanner(action: { setupPage = .checklist }, collapsible: height < Self.shortScreen).measured()
                         // The same two spacers with the options open or not: the card always ends at the bottom and the button sits centred in what is left, so changing view moves as little as possible.
                         Spacer(minLength: Self.markGap)
                         // About voice paging, like the sheet: not shown when paging by hand is selected.
@@ -442,7 +448,7 @@ struct ScanView: View {
 
 /// The 240 pt button: the progress ring (222 pt hole, 200 pt disc) with the scan mark, or the count while scanning.
 struct ScanButtonFace: View {
-    /// 240 pt unless the Scan screen is short of room (never below 200).
+    /// 240 pt unless the Scan screen is short of room (never below 200; never below 120 with the options open).
     var size: CGFloat = 240
     /// Pokémon read so far while a scan runs; nil when no scan runs (the mark shows).
     var read: Int?

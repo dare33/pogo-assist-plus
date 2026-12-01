@@ -12,26 +12,57 @@ struct SetupBanner: View {
     /// Once setup is done only the first sentence is shown; tapping the banner still opens "Get ready to scan".
     private var text: String { model.setup.isDone ? Self.firstSentence : Self.firstSentence + Self.setupSentence }
 
+    /// On a short screen (`ScanView.shortScreen`) the banner shows one line until its body is tapped, and the chevron alone opens the checklist (Greg, 1 Dec 2026:
+    /// folded, the whole message took room the scan button and the options card need). Elsewhere the whole banner is one button, as before.
+    var collapsible = false
+    @State private var expanded = false
+
+    private var icon: some View {
+        Image(systemName: "gamecontroller.fill").font(.system(size: 17, weight: .bold)).frame(width: 36, height: 36)
+            .foregroundStyle(Theme.orangeInk).background(Theme.orangeTint, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
+    }
+    private var message: some View {
+        (Text("Important! ").bold() + Text(String(text.dropFirst("Important! ".count))))
+            .font(.figtree(13, .medium, relativeTo: .footnote)).foregroundStyle(Theme.ink)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    private var chevron: some View {
+        Image(systemName: "chevron.right").font(.figtree(14, .bold)).foregroundStyle(Theme.faint).accessibilityHidden(true)
+    }
+
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: "gamecontroller.fill").font(.system(size: 17, weight: .bold)).frame(width: 36, height: 36)
-                    .foregroundStyle(Theme.orangeInk).background(Theme.orangeTint, in: RoundedRectangle(cornerRadius: 12, style: .continuous)).accessibilityHidden(true)
-                (Text("Important! ").bold() + Text(String(text.dropFirst("Important! ".count))))
-                    .font(.figtree(13, .medium, relativeTo: .footnote)).foregroundStyle(Theme.ink)
-                    .multilineTextAlignment(.leading)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "chevron.right").font(.figtree(14, .bold)).foregroundStyle(Theme.faint).accessibilityHidden(true)
+        if collapsible {
+            HStack(spacing: 0) {
+                Button { expanded.toggle() } label: {
+                    HStack(spacing: 12) { icon; message.lineLimit(expanded ? nil : 1) }
+                        .padding(.leading, 14).padding(.vertical, 10).frame(maxWidth: .infinity, minHeight: 56, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel(text)
+                .accessibilityHint(expanded ? "Shows less" : "Shows the whole message")
+                .accessibilityIdentifier("setup-banner-message")
+                Button(action: action) {
+                    chevron.frame(width: 48).frame(minHeight: 56).contentShape(Rectangle())
+                }
+                .buttonStyle(PressStyle())
+                .accessibilityLabel("Get ready to scan")
+                .accessibilityIdentifier("setup-banner")
             }
-            .padding(.horizontal, 14).padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
             .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)).panelShadow()
-            .contentShape(Rectangle())
+        } else {
+            Button(action: action) {
+                HStack(spacing: 12) { icon; message; chevron }
+                .padding(.horizontal, 14).padding(.vertical, 12)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.Radius.panel, style: .continuous)).panelShadow()
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(PressStyle())
+            .accessibilityLabel(text)
+            .accessibilityHint("Opens Get ready to scan")
+            .accessibilityIdentifier("setup-banner")
         }
-        .buttonStyle(PressStyle())
-        .accessibilityLabel(text)
-        .accessibilityHint("Opens Get ready to scan")
-        .accessibilityIdentifier("setup-banner")
     }
 }
 
