@@ -3,18 +3,30 @@ import SwiftUI
 @testable import PogoAssist
 
 final class WideLayoutTests: XCTestCase {
-    /// The Scan screen's mark button: with the options open it gives way so the card and its "Done" fit; closed, it keeps its sizes.
-    func testTheScanMarkGivesWayToTheOpenOptions() {
+    /// The Scan screen's mark button: with the options open it shrinks so the card and its "Done" fit; closed, it keeps its sizes. It is never left out.
+    func testTheScanMarkShrinksForTheOpenOptions() {
         // Options closed: 200 to 240 pt whatever is free, as before.
         XCTAssertEqual(ScanView.markSize(free: 40, editing: false), 200)
         XCTAssertEqual(ScanView.markSize(free: 220, editing: false), 220)
         XCTAssertEqual(ScanView.markSize(free: 500, editing: false), 240)
-        // Options open: it takes what is free, down to 96 pt, and is left out below that (the folded and the open iPhone Duo).
+        // Options open: it takes what is free, down to 96 pt.
         XCTAssertEqual(ScanView.markSize(free: 500, editing: true), 240)
         XCTAssertEqual(ScanView.markSize(free: 150, editing: true), 150)
         XCTAssertEqual(ScanView.markSize(free: 96, editing: true), 96)
-        XCTAssertNil(ScanView.markSize(free: 95.5, editing: true))
-        XCTAssertNil(ScanView.markSize(free: -30, editing: true))
+        XCTAssertEqual(ScanView.markSize(free: 45, editing: true), 96)
+        XCTAssertEqual(ScanView.markSize(free: -300, editing: true), 96)
+    }
+
+    /// When the open options do not fit even at the smallest button, the screen shows the end of the card, but only a card that fits on the screen.
+    func testTheScanScreenShowsTheEndOfACardThatDoesNotFit() {
+        // The folded iPhone Duo: 678 pt, a 423 pt card, about 45 pt free.
+        XCTAssertTrue(ScanView.showsCardEnd(free: 45, editing: true, panel: 423, height: 678))
+        XCTAssertFalse(ScanView.showsCardEnd(free: 45, editing: false, panel: 423, height: 678))   // options closed
+        XCTAssertFalse(ScanView.showsCardEnd(free: 96, editing: true, panel: 423, height: 678))    // it fits
+        XCTAssertFalse(ScanView.showsCardEnd(free: -400, editing: true, panel: 900, height: 678))  // the card is taller than the screen: its top is shown
+        XCTAssertTrue(ScanView.showsCardEnd(free: 0, editing: true, panel: 650, height: 678))      // 650 + 28 = 678: just fits
+        XCTAssertFalse(ScanView.showsCardEnd(free: 0, editing: true, panel: 651, height: 678))
+        XCTAssertFalse(ScanView.showsCardEnd(free: 45, editing: true, panel: 0, height: 678))      // not measured yet
     }
 
     func testThresholdSeparatesTheTargetWindows() {

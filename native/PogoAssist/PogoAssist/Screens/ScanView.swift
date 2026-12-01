@@ -50,14 +50,20 @@ struct ScanView: View {
     /// Free space between the bottom of the content and the screen edge.
     private static let bottomGap: CGFloat = 20
     private static let markMax: CGFloat = 240, markMin: CGFloat = 200
-    /// With the options open the button cannot start a scan, and the card's "Done" is the only way on, so the card must fit: the button shrinks to this, and below it is left
-    /// out (Greg, 1 Dec 2026: on the folded and the open iPhone Duo, about 670 pt tall, "Done" was below the screen edge and a first-time user could not tell it was there).
-    private static let markMinEditing: CGFloat = 96
-    /// The mark button's size for the free height `free`, or nil when it is left out. Pure, so the rule can be tested.
-    static func markSize(free: CGFloat, editing: Bool) -> CGFloat? {
-        if !editing { return max(markMin, min(markMax, free)) }
-        return free >= markMinEditing ? min(markMax, free) : nil
+    /// With the options open the button cannot start a scan, and the card's "Done" is the only way on, so the card should fit: the button shrinks to this (Greg, 1 Dec 2026: on the
+    /// folded and the open iPhone Duo, about 670 pt tall, "Done" was below the screen edge and a first-time user could not tell it was there). It is never left out: when even
+    /// this does not fit, the screen is scrolled to the card's end instead (`showsCardEnd`).
+    static let markMinEditing: CGFloat = 96
+    /// The mark button's size for the free height `free`. Pure, so the rule can be tested.
+    static func markSize(free: CGFloat, editing: Bool) -> CGFloat {
+        max(editing ? markMinEditing : markMin, min(markMax, free))
     }
+    /// With the options open and the content taller than the screen even at the smallest button, the screen opens scrolled to the end of the card, where "Done" is. Only when
+    /// the whole card fits on the screen (`panel` is its height): a card taller than the screen (the largest text sizes) opens at its top as before.
+    static func showsCardEnd(free: CGFloat, editing: Bool, panel: CGFloat, height: CGFloat) -> Bool {
+        editing && free < markMinEditing && panel > 0 && panel + bottomGap + 8 <= height
+    }
+    @State private var panelHeight: CGFloat = 0
     private var words: ScanWords { ScanWords.current(model) }
     private var visibleSteps: [Int] { ScanSteps.visible(raw: hiddenRaw, help: help) }
     /// The button can start a scan: not while editing, and a Full scan needs its count first.
@@ -67,17 +73,19 @@ struct ScanView: View {
 
     var body: some View {
         GeometryReader { geo in
-            // 240 pt when the card fits under it; down to 200 pt only when the screen is too short for the card (Greg, 7 Oct 2026: "Show less" fully visible).
+            // 240 pt when the card fits under it; down to 200 pt only when the screen is too short for the card (Greg, 7 Oct 2026: "Show less" fully visible), and down to 96 pt with the options open.
             // The scroll view runs on under the home indicator, so the card ends `bottomGap` above the screen edge (Greg, 7 Oct 2026: move the cards lower); the height it has is the safe height plus that inset.
             let height = geo.size.height + geo.safeAreaInsets.bottom
-            let markSize = Self.markSize(free: height - fixedHeights - 8 - Self.bottomGap - 2 * Self.markGap, editing: editing)
+            let free = height - fixedHeights - 8 - Self.bottomGap - 2 * Self.markGap
+            let markSize = Self.markSize(free: free, editing: editing)
+            let cardEnd = Self.showsCardEnd(free: free, editing: editing, panel: panelHeight, height: height)
             ScrollViewReader { proxy in
             ScrollView {
                 // No automatic gaps: the start screen's spacers share the free height, and their minimum is the gap, so a full card costs no more than it must.
                 VStack(spacing: 0) {
                     if !SharedStore.containerAvailable {
                         Panel(tint: .orange) { Text("The app group is not available, so a scan cannot reach the app. Check Signing and Capabilities on both targets.")
-.font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red) }.padding(.bottom, 20)
+.font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red) }.padding(.bottom, 20).measured()
                     }
                     if let w = model.waitingScan, !model.live {
                         // A scan kept on the phone is not open yet (its account or box was not ready, or the app was closed before it was saved): nothing new starts until it is dealt with.
@@ -92,7 +100,7 @@ struct ScanView: View {
                                     PillButton("Discard it", style: .plain, isDestructive: true) { confirmDiscardWaiting = true }.accessibilityIdentifier("waiting-scan-discard")
                                 }
                             }
-                        }.padding(.bottom, 20)
+                        }.padding(.bottom, 20).measured()   // counted, or the mark button keeps a size the screen has no room for
                     }
                     if model.live {
                         markButton(size: Self.markMax).padding(.top, 24).padding(.bottom, 20)
@@ -107,8 +115,8 @@ struct ScanView: View {
                         Spacer(minLength: Self.markGap)
                         // About voice paging, like the sheet: not shown when paging by hand is selected.
                         if !editing, asksAboutSetup { SetupLeftLine(left: model.setup.stepsLeft) { setupPage = .checklist }.padding(.bottom, 12).measured() }
-                        if let markSize { markButton(size: markSize) }
-                        Spacer(minLength: markSize == nil ? 0 : Self.markGap)
+                        markButton(size: markSize)
+                        Spacer(minLength: Self.markGap)
                         // With the steps folded, step 5 (where the command is said) is out of sight: the command stays above the card, large and in the accent colour (Greg, 8 Oct 2026).
                         // Measured with its bottom padding, so the mark button shrinks for it on a short phone; it comes and goes with the toggle's own animation.
                         if !editing, stepsCollapsed, words.command != nil {
@@ -118,7 +126,7 @@ struct ScanView: View {
                                 .padding(.bottom, 14).measured()
                                 .accessibilityIdentifier("scan-command-line")
                         }
-                        bottomPanel.measured()
+                        bottomPanel.measured().onGeometryChange(for: CGFloat.self) { $0.size.height } action: { panelHeight = $0 }
                     }
                 }
                 .padding(.horizontal, Theme.Space.screen).padding(.top, 8).padding(.bottom, Self.bottomGap)
@@ -131,6 +139,8 @@ struct ScanView: View {
             .ignoresSafeArea(.container, edges: .bottom)
             // Leaving the options would otherwise keep the scroll position the long options panel and the keyboard left behind.
             .onChange(of: editing) { _, _ in withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .top) } }
+            // The options open and too tall for the screen: show the end of the card, where "Done" is. Decided from the measured heights, so it follows them (they arrive a pass after `editing`).
+            .onChange(of: cardEnd, initial: true) { _, now in if now { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .bottom) } } }
             }
         }
         #if DEBUG
@@ -436,7 +446,7 @@ struct ScanView: View {
 
 /// The 240 pt button: the progress ring (222 pt hole, 200 pt disc) with the scan mark, or the count while scanning.
 struct ScanButtonFace: View {
-    /// 240 pt unless the Scan screen is short of room (never below 200).
+    /// 240 pt unless the Scan screen is short of room (never below 200; never below 96 with the options open).
     var size: CGFloat = 240
     /// Pokémon read so far while a scan runs; nil when no scan runs (the mark shows).
     var read: Int?
