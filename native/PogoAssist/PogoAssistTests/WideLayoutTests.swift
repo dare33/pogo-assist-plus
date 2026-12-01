@@ -17,16 +17,35 @@ final class WideLayoutTests: XCTestCase {
         XCTAssertEqual(ScanView.markSize(free: -300, editing: true), 96)
     }
 
-    /// When the open options do not fit even at the smallest button, the screen shows the end of the card, but only a card that fits on the screen.
-    func testTheScanScreenShowsTheEndOfACardThatDoesNotFit() {
-        // The folded iPhone Duo: 678 pt, a 423 pt card, about 45 pt free.
-        XCTAssertTrue(ScanView.showsCardEnd(free: 45, editing: true, panel: 423, height: 678))
-        XCTAssertFalse(ScanView.showsCardEnd(free: 45, editing: false, panel: 423, height: 678))   // options closed
-        XCTAssertFalse(ScanView.showsCardEnd(free: 96, editing: true, panel: 423, height: 678))    // it fits
-        XCTAssertFalse(ScanView.showsCardEnd(free: -400, editing: true, panel: 900, height: 678))  // the card is taller than the screen: its top is shown
-        XCTAssertTrue(ScanView.showsCardEnd(free: 0, editing: true, panel: 650, height: 678))      // 650 + 28 = 678: just fits
-        XCTAssertFalse(ScanView.showsCardEnd(free: 0, editing: true, panel: 651, height: 678))
-        XCTAssertFalse(ScanView.showsCardEnd(free: 45, editing: true, panel: 0, height: 678))      // not measured yet
+    /// The rule for showing the end of the options card (the rule only: the screen itself is checked by eye and by the UI tests).
+    func testTheRuleForShowingTheEndOfTheOptionsCard() {
+        func ends(_ free: CGFloat, _ editing: Bool, _ panel: CGFloat, notice: Bool = false) -> Bool {
+            ScanView.showsCardEnd(free: free, editing: editing, panel: panel, height: 678, notice: notice)
+        }
+        XCTAssertTrue(ends(45, true, 423))
+        XCTAssertFalse(ends(45, false, 423))            // options closed
+        XCTAssertFalse(ends(96, true, 423))             // it fits at the smallest button
+        XCTAssertTrue(ends(95.5, true, 423))
+        XCTAssertFalse(ends(-400, true, 900))           // the card is taller than the screen: it opens at its top
+        XCTAssertTrue(ends(0, true, 650))               // 650 + 28 = 678: the card just fits
+        XCTAssertFalse(ends(0, true, 651))
+        XCTAssertFalse(ends(45, true, 0))               // not measured yet
+        XCTAssertFalse(ends(45, true, 423, notice: true))   // a waiting scan stays the first thing on the screen
+    }
+
+    /// One rule decides the scroll when the options open or close or the heights arrive, so two scrolls never compete.
+    func testTheScanScreensScrollRule() {
+        typealias G = ScanView.ScrollGoal
+        func goal(_ editingChanged: Bool, _ cardEnd: Bool, _ wasCardEnd: Bool, armed: Bool = true) -> G? {
+            ScanView.scrollGoal(editingChanged: editingChanged, cardEnd: cardEnd, wasCardEnd: wasCardEnd, armed: armed)
+        }
+        XCTAssertEqual(goal(true, true, false), .cardEnd)    // the options open and the old heights already say "end": the end, not the top
+        XCTAssertEqual(goal(false, true, false), .cardEnd)   // the heights arrive a pass after the options opened
+        XCTAssertEqual(goal(true, false, false), .top)       // the options open and fit, or close
+        XCTAssertEqual(goal(true, false, true), .top)        // Done pressed from the card's end
+        XCTAssertEqual(goal(false, false, true), .top)       // the end is no longer needed (the card grew past the screen)
+        XCTAssertNil(goal(false, false, false))
+        XCTAssertNil(goal(false, true, false, armed: false)) // the card grew while typing: nothing moves
     }
 
     func testThresholdSeparatesTheTargetWindows() {

@@ -43,7 +43,7 @@ struct ScanOptionsEditor: View {
     @FocusState private var eggsFocused: Bool
     @FocusState private var partialFocused: Bool
     @Environment(\.accent) private var accent
-    /// The least width of a number field: room for four digits (and the "Count" prompt) in its 20 pt heavy face, growing with the text size.
+    /// The least width of a number field: room for four digits (and the "Count" prompt) in its 20 pt heavy face. It grows with the text size up to the field's 120 pt limit, so at the largest sizes the digits scroll in the field as they did before.
     @ScaledMetric(relativeTo: .title3) private var fieldMin: CGFloat = 72
 
     var body: some View {
@@ -146,7 +146,7 @@ struct ScanOptionsEditor: View {
             TextField(prompt, text: text)
                 .keyboardType(.numberPad).multilineTextAlignment(.trailing)
                 .font(.figtree(20, .heavy, relativeTo: .title3)).foregroundStyle(accent.ink)
-                .frame(minWidth: fieldMin, maxWidth: 120).focused(focus)
+                .frame(minWidth: min(fieldMin, 120), maxWidth: 120).focused(focus)
             Image(systemName: "pencil").font(.figtree(14, .bold)).foregroundStyle(accent.ink).accessibilityHidden(true)
         }
         .padding(.horizontal, 14).frame(minHeight: 56)

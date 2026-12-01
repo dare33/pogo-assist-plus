@@ -41,7 +41,7 @@ struct ScanView: View {
         #endif
     }
     @StateObject private var markTrigger = BroadcastTrigger()
-    /// Heights of the banner, the setup line and the panel (`FixedHeights`): what the mark button has left to share, so it can shrink on a short phone instead of pushing "Show less" off the screen.
+    /// Heights of the notices, the banner, the setup line, the command line and the panel (`FixedHeights`): what the mark button has left to share, so it can shrink on a short phone instead of pushing "Show less" off the screen.
     @State private var fixedHeights: CGFloat = 0
     @State private var confirmDiscardWaiting = false
 
@@ -52,18 +52,30 @@ struct ScanView: View {
     private static let markMax: CGFloat = 240, markMin: CGFloat = 200
     /// With the options open the button cannot start a scan, and the card's "Done" is the only way on, so the card should fit: the button shrinks to this (Greg, 1 Dec 2026: on the
     /// folded and the open iPhone Duo, about 670 pt tall, "Done" was below the screen edge and a first-time user could not tell it was there). It is never left out: when even
-    /// this does not fit, the screen is scrolled to the card's end instead (`showsCardEnd`).
+    /// this does not fit and the whole card fits on the screen, the screen is scrolled to the card's end instead (`showsCardEnd`).
     static let markMinEditing: CGFloat = 96
     /// The mark button's size for the free height `free`. Pure, so the rule can be tested.
     static func markSize(free: CGFloat, editing: Bool) -> CGFloat {
         max(editing ? markMinEditing : markMin, min(markMax, free))
     }
     /// With the options open and the content taller than the screen even at the smallest button, the screen opens scrolled to the end of the card, where "Done" is. Only when
-    /// the whole card fits on the screen (`panel` is its height): a card taller than the screen (the largest text sizes) opens at its top as before.
-    static func showsCardEnd(free: CGFloat, editing: Bool, panel: CGFloat, height: CGFloat) -> Bool {
-        editing && free < markMinEditing && panel > 0 && panel + bottomGap + 8 <= height
+    /// the whole card fits on the screen (`panel` is its height): a card taller than the screen (the largest text sizes) opens at its top as before. Never with a notice
+    /// above the button (`notice`: a waiting scan, the app-group fault), which must stay the first thing on the screen.
+    static func showsCardEnd(free: CGFloat, editing: Bool, panel: CGFloat, height: CGFloat, notice: Bool) -> Bool {
+        editing && !notice && free < markMinEditing && panel > 0 && panel + bottomGap + 8 <= height
     }
+    /// Where the start screen scrolls to when `editing` or `cardEnd` changes; nil leaves it where it is. One rule for both changes, so no two scrolls compete:
+    /// the card's end while the open options need it; the top when the options open or close, or stop needing the end. The end is shown only while `armed`
+    /// (the options have just opened), so a card that grows while a field is being typed in does not move under the keyboard.
+    enum ScrollGoal: Equatable { case top, cardEnd }
+    static func scrollGoal(editingChanged: Bool, cardEnd: Bool, wasCardEnd: Bool, armed: Bool) -> ScrollGoal? {
+        if cardEnd { return armed ? .cardEnd : nil }
+        return (editingChanged || wasCardEnd) ? .top : nil
+    }
+    private struct ScrollKey: Equatable { var editing: Bool, cardEnd: Bool }
     @State private var panelHeight: CGFloat = 0
+    /// True from the options opening until the card's end has been shown or a moment has passed (`scrollGoal`).
+    @State private var endArmed = false
     private var words: ScanWords { ScanWords.current(model) }
     private var visibleSteps: [Int] { ScanSteps.visible(raw: hiddenRaw, help: help) }
     /// The button can start a scan: not while editing, and a Full scan needs its count first.
@@ -78,7 +90,8 @@ struct ScanView: View {
             let height = geo.size.height + geo.safeAreaInsets.bottom
             let free = height - fixedHeights - 8 - Self.bottomGap - 2 * Self.markGap
             let markSize = Self.markSize(free: free, editing: editing)
-            let cardEnd = Self.showsCardEnd(free: free, editing: editing, panel: panelHeight, height: height)
+            let notice = !SharedStore.containerAvailable || (model.waitingScan != nil && !model.live)
+            let cardEnd = Self.showsCardEnd(free: free, editing: editing, panel: panelHeight, height: height, notice: notice)
             ScrollViewReader { proxy in
             ScrollView {
                 // No automatic gaps: the start screen's spacers share the free height, and their minimum is the gap, so a full card costs no more than it must.
@@ -138,9 +151,20 @@ struct ScanView: View {
             }
             .ignoresSafeArea(.container, edges: .bottom)
             // Leaving the options would otherwise keep the scroll position the long options panel and the keyboard left behind.
-            .onChange(of: editing) { _, _ in withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .top) } }
-            // The options open and too tall for the screen: show the end of the card, where "Done" is. Decided from the measured heights, so it follows them (they arrive a pass after `editing`).
-            .onChange(of: cardEnd, initial: true) { _, now in if now { withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .bottom) } } }
+            // And the options open and too tall for the screen: show the end of the card, where "Done" is. One handler for both changes (`scrollGoal`): the heights `cardEnd` is worked
+            // out from can be the closed card's in the pass `editing` changes and the open card's a pass later, and either way the last word is this rule's.
+            .onChange(of: ScrollKey(editing: editing, cardEnd: cardEnd), initial: true) { old, now in
+                if now.editing, !old.editing || old == now {
+                    endArmed = true
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1) { endArmed = false }
+                }
+                let armed = endArmed || (now.editing && (!old.editing || old == now))
+                switch Self.scrollGoal(editingChanged: old.editing != now.editing, cardEnd: now.cardEnd, wasCardEnd: old.cardEnd, armed: armed) {
+                case .cardEnd: withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .bottom) }
+                case .top: withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo("top", anchor: .top) }
+                case nil: break
+                }
+            }
             }
         }
         #if DEBUG
