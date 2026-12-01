@@ -3,6 +3,20 @@ import SwiftUI
 @testable import PogoAssist
 
 final class WideLayoutTests: XCTestCase {
+    /// The Scan screen's mark button: with the options open it gives way so the card and its "Done" fit; closed, it keeps its sizes.
+    func testTheScanMarkGivesWayToTheOpenOptions() {
+        // Options closed: 200 to 240 pt whatever is free, as before.
+        XCTAssertEqual(ScanView.markSize(free: 40, editing: false), 200)
+        XCTAssertEqual(ScanView.markSize(free: 220, editing: false), 220)
+        XCTAssertEqual(ScanView.markSize(free: 500, editing: false), 240)
+        // Options open: it takes what is free, down to 96 pt, and is left out below that (the folded and the open iPhone Duo).
+        XCTAssertEqual(ScanView.markSize(free: 500, editing: true), 240)
+        XCTAssertEqual(ScanView.markSize(free: 150, editing: true), 150)
+        XCTAssertEqual(ScanView.markSize(free: 96, editing: true), 96)
+        XCTAssertNil(ScanView.markSize(free: 95.5, editing: true))
+        XCTAssertNil(ScanView.markSize(free: -30, editing: true))
+    }
+
     func testThresholdSeparatesTheTargetWindows() {
         XCTAssertFalse(WideLayout.isWide(382))   // Duo folded
         XCTAssertFalse(WideLayout.isWide(440))   // iPhone 17

@@ -138,12 +138,13 @@ struct ScanOptionsEditor: View {
 
     private func field(_ title: String, prompt: String, text: Binding<String>, focus: FocusState<Bool>.Binding) -> some View {
         HStack(spacing: 12) {
-            Text(title).paText(.rowTitle).foregroundStyle(Theme.ink)
+            // The title is laid out first: the number field would otherwise take its full 120 pt and wrap the title onto three lines on a narrow screen (the folded iPhone Duo).
+            Text(title).paText(.rowTitle).foregroundStyle(Theme.ink).layoutPriority(1)
             Spacer(minLength: 8)
             TextField(prompt, text: text)
                 .keyboardType(.numberPad).multilineTextAlignment(.trailing)
                 .font(.figtree(20, .heavy, relativeTo: .title3)).foregroundStyle(accent.ink)
-                .frame(maxWidth: 120).focused(focus)
+                .frame(minWidth: 56, maxWidth: 120).focused(focus)
             Image(systemName: "pencil").font(.figtree(14, .bold)).foregroundStyle(accent.ink).accessibilityHidden(true)
         }
         .padding(.horizontal, 14).frame(minHeight: 56)
