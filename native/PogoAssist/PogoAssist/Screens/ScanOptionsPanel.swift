@@ -43,7 +43,7 @@ struct ScanOptionsEditor: View {
     @FocusState private var eggsFocused: Bool
     @FocusState private var partialFocused: Bool
     @Environment(\.accent) private var accent
-    /// The least width of a number field: room for four digits (and the "Count" prompt) in its 20 pt heavy face, growing with the text size up to 96 pt (past that the title, which wraps, needs the room more).
+    /// The least width of a number field: room for four digits (and the "Count" prompt) in its 20 pt heavy face, growing with the text size up to 96 pt. Past that the title, which wraps, needs the room more, and at the largest sizes long numbers scroll in the field.
     @ScaledMetric(relativeTo: .title3) private var fieldMin: CGFloat = 72
 
     var body: some View {
@@ -146,15 +146,24 @@ struct ScanOptionsEditor: View {
         kindButton("Special scan", on: model.scanPass != nil, id: "scan-kind-special", fill: fill, wraps: wraps) { if model.scanPass == nil { model.scanPass = .shadow } }
     }
 
+    private static let kindTitles = ["Full scan", "Add and update", "Special scan"]
+
     private func kindButton(_ title: String, on: Bool, id: String? = nil, fill: Bool, wraps: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(on ? accent.onSolid : Theme.muted)
-                .multilineTextAlignment(.center).lineLimit(wraps ? nil : 1)
-                // 14 pt a side in the equal layout: with less, the folded Duo's 310 pt took the equal segments by a third of a point.
-                .padding(.horizontal, wraps ? 0 : (fill ? 14 : 10))
-                .frame(maxWidth: fill ? .infinity : nil, minHeight: fill ? 40 : 34)
-                .background(on ? accent.solid : Color.clear, in: Capsule())
-                .frame(minHeight: 44).contentShape(Capsule())
+            ZStack {
+                // In the equal one-line layout every segment asks for the widest label's width. `ViewThatFits` adds the segments' ideal widths up, and equal segments
+                // need three times the widest, not the sum of the three: without this it chose the equal layout where "Add and update" did not fit its third.
+                if fill, !wraps {
+                    ForEach(Self.kindTitles, id: \.self) { Text($0).font(.figtree(14, .bold, relativeTo: .subheadline)).lineLimit(1).hidden().accessibilityHidden(true) }
+                }
+                Text(title).font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(on ? accent.onSolid : Theme.muted)
+                    .multilineTextAlignment(.center).lineLimit(wraps ? nil : 1)
+            }
+            // 3 pt a side in the equal layout, as little as before this change, so a 402 pt iPhone keeps its equal segments (330 pt for 3 x 109) and the folded Duo (310 pt) does not.
+            .padding(.horizontal, wraps ? 0 : (fill ? 3 : 10))
+            .frame(maxWidth: fill ? .infinity : nil, minHeight: fill ? 40 : 34)
+            .background(on ? accent.solid : Color.clear, in: Capsule())
+            .frame(minHeight: 44).contentShape(Capsule())
         }
         .buttonStyle(PressStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
