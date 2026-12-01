@@ -300,23 +300,28 @@ final class ScanScreensTests: XCTestCase {
         }
     }
 
-    /// Switching Full scan / Add and update moves nothing but the fields: the card's top edge and the mark button stay put.
-    func testSwitchingTheKindMovesNothingButTheFields() throws {
+    /// "Done" sits on the card's title line for Full scan and for Add and update, and the card is only as tall as the chosen kind needs: Add and update, with no fields
+    /// when paging by hand, is the shorter card, so its title starts lower (Greg, 1 Dec 2026: no empty band at the foot of the card; the scan button is the screen's main control).
+    func testDoneIsOnTheTitleLineAndTheCardFitsItsKind() throws {
         let app = openScan(["-appearance", "light"])
         rememberOptions(app)
         app.buttons["Scan Options"].tap()
         XCTAssertTrue(app.textFields["Count"].waitForExistence(timeout: 3))
         sleep(1)
         let mark = app.buttons["Start scan"], title = app.staticTexts["Scan options"], done = app.buttons["Done"]
-        let (m, t, d) = (mark.frame.minY, title.frame.minY, done.frame.minY)
+        let (fullMark, fullTitle) = (mark.frame, title.frame)
+        XCTAssertTrue(done.isHittable, "Done is on screen as soon as the options open")
+        XCTAssertLessThan(abs(done.frame.midY - title.frame.midY), 30, "Done is on the title line")
+        XCTAssertGreaterThan(done.frame.minX, title.frame.maxX, "Done is to the right of the title")
         shot("scan-editor-full-light")
         app.buttons["Add and update"].tap()
         // Paging by hand (the default here) has no number to ask for, so only the one-line text shows.
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Scan part of your storage'")).firstMatch.waitForExistence(timeout: 3))
         sleep(1)
-        XCTAssertEqual(mark.frame.minY, m, accuracy: 1)
-        XCTAssertEqual(title.frame.minY, t, accuracy: 1)
-        XCTAssertEqual(done.frame.minY, d, accuracy: 1)
+        XCTAssertTrue(done.isHittable)
+        XCTAssertLessThan(abs(done.frame.midY - title.frame.midY), 30, "Done stays on the title line")
+        XCTAssertGreaterThan(title.frame.minY, fullTitle.minY + 50, "the card is shorter without the fields, so it starts lower")
+        XCTAssertGreaterThanOrEqual(mark.frame.height, fullMark.height - 1, "the mark button is no smaller for the shorter card")
         XCTAssertFalse(app.textFields["Count"].exists, "the hidden section is not offered")
         shot("scan-editor-add-light")
     }
