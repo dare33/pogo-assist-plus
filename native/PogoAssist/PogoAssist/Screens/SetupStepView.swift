@@ -9,6 +9,7 @@ struct SetupStepView: View {
     let step: Int
     @EnvironmentObject var model: AppModel
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.railActive) private var railActive
     @Environment(\.accent) private var accent
     @Environment(\.openURL) private var openURL
     @Environment(\.scenePhase) private var phase
@@ -19,6 +20,12 @@ struct SetupStepView: View {
         })
         .navigationTitle("Step \(step) of \(SetupProgress.count)")
         .navigationBarTitleDisplayMode(.inline)
+        // On the Duo the bar's Back is not seen: it is drawn in the rail (the "Step N of 6" title stays in the bar).
+        .navigationBarBackButtonHidden(railActive)
+        .railEscape { dismiss() }
+        .overlay(alignment: .topLeading) {
+            RailControls { IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() } } inline: { EmptyView() }
+        }
         .hidesTabBar()
         .onAppear { model.setup.refresh() }
         .onChange(of: phase) { _, p in if p == .active { model.setup.refresh() } }
@@ -36,7 +43,7 @@ private struct SetupStepBody: View {
     @State private var pictureOpen = false
 
     private var info: SetupProgress.Info { SetupProgress.info[step - 1] }
-    private var deviceKind: String { UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone" }
+    private var deviceKind: String { model.isPad ? "iPad" : "iPhone" }
     private var sizesText: String { "\(VoiceCommandFile.setSizes.count) commands (\(VoiceCommandFile.setSizes.first!) to \(VoiceCommandFile.setSizes.last!) Pokémon)" }
 
     var body: some View {
@@ -59,7 +66,7 @@ private struct SetupStepBody: View {
             }
             .padding(.horizontal, Theme.Space.screen).padding(.top, 8).padding(.bottom, 12)
         }
-        .sheet(isPresented: $pictureOpen) { pictureSheet }
+        .sheet(isPresented: $pictureOpen) { pictureSheet.environment(\.wideLayout, false) }
         .background(Theme.bg.ignoresSafeArea())
         .safeAreaInset(edge: .bottom, spacing: 0) {
             PillButton(confirmTitle, style: .filled, height: 56, action: confirm)
@@ -237,9 +244,7 @@ private struct SetupStepBody: View {
     }
 
     @ViewBuilder private var commandAction: some View {
-        if let warning = model.tapCommandWarning {
-            Label(warning, systemImage: "exclamationmark.octagon.fill").font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red)
-        }
+        TapCommandWarningView()
         PillButton(model.setRecord == nil ? "Get the commands" : "Get the commands again", systemImage: "square.and.arrow.up", style: model.setRecord == nil ? .tint : .plain) { Task { await model.getCommandSet() } }
         if let warning = model.commandWarning {
             Label(warning, systemImage: "exclamationmark.triangle.fill").font(.secondary).foregroundStyle(Theme.orangeInk)

@@ -31,6 +31,10 @@ if let at = CommandLine.arguments.firstIndex(of: "--replay"), at + 1 < CommandLi
     guard !lines.isEmpty else { FileHandle.standardError.write(Data("pogo-drop: no replay lines in \(url.path)\n".utf8)); exit(1) }
     let res = ReplayLog.replay(lines, species: try SpeciesTable.bundled())
     print("replay: \(res.readings) readings, \(res.ticks) swipe ticks, \(res.drops) dropped frames -> \(res.rows.count) rows")
+    for n in ReplayLog.frameGeometryNotes(in: url) {
+        let g = n.geometry
+        print("frame at t \(String(format: "%.1f", n.t)): \(g.sourceWidth) x \(g.sourceHeight), content x \(g.contentX) y \(g.contentY) w \(g.contentW) h \(g.contentH)")
+    }
     if CommandLine.arguments.contains("--json") {
         let enc = JSONEncoder(); enc.outputFormatting = [.prettyPrinted, .sortedKeys]
         print(String(decoding: try enc.encode(res.rows), as: UTF8.self))

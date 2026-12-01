@@ -1,12 +1,30 @@
 import SwiftUI
 
+/// The screen as one value, so one `.onChange` sees a size and an idiom that changed together.
+struct ScreenValue: Equatable { var size: CGSize; var isPad: Bool }
+
 struct RootView: View {
-    @StateObject private var model = AppModel()
+    @StateObject private var model: AppModel
+    let screenSize: CGSize
+    let isPad: Bool
+
+    init(screenSize: CGSize, isPad: Bool) {
+        self.screenSize = screenSize
+        self.isPad = isPad
+        _model = StateObject(wrappedValue: AppModel(screenSize: screenSize, isPad: isPad))
+    }
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var tab: AppTab = .box
     @State private var scanOpen = false
     @State private var barHidden = false
+    /// The Duo's vertical strip exists (`RailReader`): navigation, Scan and the page controls are drawn in it, not along the bottom and in the headers.
+    @State private var railActive = false
+    /// Where the system's status icons end, as the window scene reports it (`RailReader`); the rail starts its page controls below it.
+    @State private var railStatusMaxY: CGFloat?
+    /// The root container has `WideLayout.minWidth` or more. The tab stacks lay out wide only when the text size also allows it (`WideLayout.lays`).
+    @State private var wide = false
     /// A scan that has just ended opened the Scan screen's Done state; the Scan screen closes again when its review ends.
     @State private var doneRun = false
 
@@ -23,21 +41,41 @@ struct RootView: View {
             // The two stacks sit in one capped, centred column; the background above stays outside it so it fills the screen.
             ZStack {
                 NavigationStack { BoxView(active: tab == .box).navigationDestination(isPresented: scanBinding(for: .box)) { ScanView().hidesTabBar() } }
+                    .environment(\.railTabShown, tab == .box)
+                    .transformPreference(HidesTabBarKey.self) { $0 = HidesTabBarKey.contribution($0, tabShown: tab == .box) }
                     .opacity(tab == .box ? 1 : 0).allowsHitTesting(tab == .box).accessibilityHidden(tab != .box)
                 NavigationStack { HubView(active: tab == .next).navigationDestination(isPresented: scanBinding(for: .next)) { ScanView().hidesTabBar() } }
+                    .environment(\.railTabShown, tab == .next)
+                    .transformPreference(HidesTabBarKey.self) { $0 = HidesTabBarKey.contribution($0, tabShown: tab == .next) }
                     .opacity(tab == .next ? 1 : 0).allowsHitTesting(tab == .next).accessibilityHidden(tab != .next)
             }
-            .contentColumn()
+            .environment(\.wideLayout, WideLayout.lays(wide: wide, typeSize: typeSize))
+            .contentColumn(max: WideLayout.column(wide: WideLayout.lays(wide: wide, typeSize: typeSize)))
         }
+        .onGeometryChange(for: Bool.self) { WideLayout.isWide($0.size.width) } action: { if wide != $0 { wide = $0 } }
+        .environment(\.railActive, railActive)
+        .background(RailReader { active, maxY in
+            if railActive != active { railActive = active }
+            if railStatusMaxY != maxY { railStatusMaxY = maxY }
+        })
         .onPreferenceChange(HidesTabBarKey.self) { barHidden = $0 }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if !barHidden { Color.clear.frame(height: FloatingTabBar.clearance) }
+            if !barHidden { Color.clear.frame(height: Rail.clearance(active: railActive)) }
         }
         .overlay(alignment: .bottom) {
-            if !barHidden { FloatingTabBar(selection: $tab, scanDisabled: model.boxProblem != nil) { scanOpen = true }.contentColumn() }
+            if !barHidden && !railActive { FloatingTabBar(selection: $tab, scanDisabled: model.boxProblem != nil) { scanOpen = true }.contentColumn() }
         }
         .overlay(alignment: .bottom) {
-            if model.scanDonePending && !scanOpen { ScanDonePill { scanOpen = true }.padding(.bottom, FloatingTabBar.clearance).contentColumn() }
+            if model.scanDonePending && !scanOpen { ScanDonePill { scanOpen = true }.padding(.bottom, Rail.clearance(active: railActive)).contentColumn() }
+        }
+        // Before the theme and the model below (an overlay only sees what is applied outside it), so the controls drawn here get the accent and the `AppModel` the screens that built them would.
+        .overlayPreferenceValue(RailKey.self) { entries in
+            if railActive {
+                // The rail's navigation stays on pushed screens too (the floating bar hides there). A tab picked on the Scan screen closes it first: its stack is built from `scanOpen` and `tab`, so switching tabs under it would push it again on the other tab's stack.
+                RailView(entries: entries, tab: Binding(get: { tab }, set: { if scanOpen { scanOpen = false }; tab = $0 }),
+                         scanDisabled: Rail.scanDisabled(boxProblem: model.boxProblem != nil, scanOpen: scanOpen),
+                         statusBarMaxY: railStatusMaxY) { scanOpen = true }
+            }
         }
         .themeRoot()
         .environmentObject(model)
@@ -71,6 +109,7 @@ struct RootView: View {
             if let variant = UserDefaults.standard.string(forKey: "uitest-seed-review") { model.seedReview(variant: variant) }
             #endif
         }
+        .onChange(of: ScreenValue(size: screenSize, isPad: isPad)) { _, v in model.screenChanged(size: v.size, isPad: v.isPad) }
         // A scan has ended: bring the person to its Done screen (the Scan screen), and back out of it when the review is over.
         // "Re-scan N" in the Box: open the Scan screen; closing it ends the suggestion.
         .onChange(of: model.rescanCount) { _, n in if n != nil { scanOpen = true } }
@@ -112,6 +151,7 @@ struct WelcomeView: View {
             }
             .contentColumn()
         }
+        .reportsScreen(to: model)
     }
     private func create() { model.createAccount(name) }
 }

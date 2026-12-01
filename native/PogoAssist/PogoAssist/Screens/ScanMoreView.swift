@@ -7,6 +7,8 @@ import PogoReader
 struct ScanMoreView: View {
     @EnvironmentObject var model: AppModel
     @Environment(\.accent) private var accent
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.railActive) private var railActive
 
     var body: some View {
         ScrollView {
@@ -15,8 +17,8 @@ struct ScanMoreView: View {
                 if !SharedStore.containerAvailable {
                     Panel(tint: .orange) { Text("The app group is not available, so a scan cannot reach the app. Check Signing and Capabilities on both targets.").font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red) }
                 }
-                if let warning = model.tapCommandWarning {
-                    Panel(tint: .orange) { Label(warning, systemImage: "exclamationmark.octagon.fill").font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red) }
+                if model.tapCommandWarning != nil {
+                    Panel(tint: .orange) { TapCommandWarningView() }
                 }
                 paging
                 before
@@ -30,6 +32,12 @@ struct ScanMoreView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
+        // On the Duo the bar's Back is not seen and the bar holds nothing else, so Back is drawn in the rail and the empty bar goes.
+        .toolbar(railActive ? .hidden : .automatic, for: .navigationBar)
+        .railEscape { dismiss() }
+        .overlay(alignment: .topLeading) {
+            RailControls { IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() } } inline: { EmptyView() }
+        }
         .hidesTabBar()
     }
 

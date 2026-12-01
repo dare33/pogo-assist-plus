@@ -45,6 +45,14 @@ enum ReviewFormat {
         return s < 60 ? "\(s) s" : "\(Int((seconds / 60).rounded())) min"
     }
     static func count(_ n: Int, _ one: String, _ many: String) -> String { n == 1 ? "1 \(one)" : "\(n.formatted()) \(many)" }
+    /// How many rows carry a Pokémon's name: a card whose name could not be read is not a Pokémon read.
+    static func namedRowCount(_ rows: [ScanRow]) -> Int { rows.filter { !$0.name.isEmpty && $0.name != LiveRow.nameNotRead }.count }
+    /// Step 1 of the result: the questions to answer, or, with none, "Successful scan" only when a Pokémon was named. A scan that named none (a screen the
+    /// reader could not place, or cards whose names it could not read) has no questions either, and is not a success.
+    static func stepOneTitle(questions: Int, namedRows: Int) -> String {
+        if questions > 0 { return "Answer \(count(questions, "question", "questions"))" }
+        return namedRows == 0 ? "No Pokémon could be read" : "Successful scan"
+    }
 }
 
 /// A value worked out for one key and kept until the key changes (the answers, say), so a screen's body does not redo it on every evaluation.

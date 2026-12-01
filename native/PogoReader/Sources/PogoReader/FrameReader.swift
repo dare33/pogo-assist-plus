@@ -17,10 +17,13 @@ public struct FrameAnalysis: Codable, Equatable {
     /// The CP text is there but no HP bar (a special-background or buddy card, a bar the colour test
     /// misses): only the CP can be read, and the Pokémon is listed unnamed rather than lost.
     public var cpOnly = false
-    /// The HP bar was placed by `findDamagedHpBar` (a damaged or fainted card), not by its green: the
+    /// The HP bar was placed by `findTealHpBar` (the 9:16 layout) or `findDamagedHpBar` (a damaged or fainted card), not by its green: the
     /// frame counts as a card only if the HP text under it parses (`complete`), else it is a CP-only
     /// frame flagged `no-hp-bar`, exactly as it was before the fallback existed. nil = no.
     public var damagedBar: Bool?
+    /// The bar was placed by `findTealHpBar` or `findFaintBar` (the 9:16 layout). Also sets `damagedBar`, so the HP text must parse; this one only
+    /// says which fallback it was, for the Lucky name read (`complete`). nil = no.
+    public var nineSixteenBar: Bool?
     /// Round 31: a candidate stationed card (no CP text, no HP bar, a RECALL button where one is drawn); `crops.line` holds the
     /// "At <place>" line, and `complete` confirms the card from the name and that line. nil = no. The flags stay `no-cp-text`
     /// until it is confirmed, so an unconfirmed candidate reads exactly as it did before the stationed card was known.
@@ -129,8 +132,14 @@ public final class FrameReader {
 
     /// Anchors, bars and crops; no text is read. `crops` is nil when the frame is not a settled card.
     public func analyse(_ img: RGBAImage, frame: String? = nil, time: Double? = nil) -> (FrameAnalysis, FrameCrops?) {
-        analyse(img, rect: contentRect(img), frame: frame, time: time, darkBackdropFallback: true)
+        let rect = contentRect(img)
+        lastContentRect = rect
+        return analyse(img, rect: rect, frame: frame, time: time, darkBackdropFallback: true)
     }
+
+    /// The content rectangle of the frame last analysed, in that frame's pixels (the replay log's frame-geometry note reads it through
+    /// `FrameProcessor.lastGeometry`). Found anyway by every read, so keeping it costs nothing.
+    public private(set) var lastContentRect: PixelRect?
 
     /// Round 31c: a card whose backdrop is near black in bands (the owner's Nickit CP 212, rows 500 to 681 and 925 to 952 of 2868) has rows that average under `contentRect`'s brightness, more
     /// than the 0.5% of the height it bridges, so the content is cut to the white card alone and the CP above it is never found. Only when the ordinary anchoring found NO CP text and NO HP
@@ -144,10 +153,17 @@ public final class FrameReader {
         guard rect.w > 0, rect.h > 0 else { a.flags.append("no-cp-text"); return (a, nil) }
         let cpText = findCpText(img, rect)
         var hpBar = findHpBar(img, rect)
-        var damaged = false
-        // Only with the CP centred: a frame the green search could not place and that has no settled CP text
-        // stays what it was (no bar, or mid-swipe).
-        if hpBar == nil, let c = cpText, c.centred, let bar = findDamagedHpBar(img, rect) { hpBar = bar; damaged = true }
+        var damaged = false, teal = false
+        // Fallbacks only with the CP centred (a frame the green search could not place and that has no settled CP text stays what
+        // it was: no bar, or mid-swipe), each trusted only when the HP text under the bar parses. First the damaged-bar search, exactly
+        // as before the 9:16 layout was known; only when it found nothing AND the content has the 9:16 game's shape do the 9:16
+        // layout's two searches run (`findTealHpBar`, then `findFaintBar` for a fainted card). The gate tests the content rectangle's shape only.
+        if hpBar == nil, let c = cpText, c.centred {
+            if let bar = findDamagedHpBar(img, rect) { hpBar = bar; damaged = true }
+            else if nineSixteenAspect.contains(Double(rect.w) / Double(rect.h)), let bar = findTealHpBar(img, rect) ?? findFaintBar(img, rect) {
+                hpBar = bar; damaged = true; teal = true
+            }
+        }
         let regions = regionsFrom(rect, cpText, hpBar, cpPadding: cpPadding, cpIncludesPrefix: cpIncludesPrefix)
         guard let bar = hpBar, let nameRegion = regions.name, let hpRegion = regions.hp, let panel = regions.panelSearch else {
             a.flags.append(cpText == nil ? "no-cp-text" : "no-hp-bar")
@@ -174,7 +190,10 @@ public final class FrameReader {
                 let wider = contentRect(img, rowBridge: Self.darkBackdropRowBridge)
                 if wider != rect {
                     let retry = analyse(img, rect: wider, frame: frame, time: time, darkBackdropFallback: false)
-                    if retry.1 != nil, retry.0.needsText, retry.0.hasCpText, !retry.0.cpOnly, retry.0.stationed != true, !retry.0.flags.contains("mid-swipe") { return retry }
+                    if retry.1 != nil, retry.0.needsText, retry.0.hasCpText, !retry.0.cpOnly, retry.0.stationed != true, !retry.0.flags.contains("mid-swipe") {
+                        lastContentRect = wider   // the rectangle that read the frame, not the one it rejected
+                        return retry
+                    }
                 }
             }
             return (a, nil)
@@ -193,6 +212,7 @@ public final class FrameReader {
         a.needsText = true
         a.hasCpText = cpText != nil
         if damaged { a.damagedBar = true }
+        if teal { a.nineSixteenBar = true }
         var up = nameRegion
         up.y -= Tuning.luckyLineOffset * Double(rect.h)
         a.cpRect = cpText != nil ? regions.cp : nil; a.nameRect = nameRegion; a.hpRect = hpRegion
@@ -244,7 +264,10 @@ public final class FrameReader {
         // counts there.
         if nameRead.match == nil {
             let lucky = readName(crops.nameUp)
-            if let m = lucky.match, lucky.confidence >= Tuning.luckyNameConfidence, m.distance == 0, m.whole, m.text.count >= 4 {
+            // On a 9:16 frame (`nineSixteenBar`) a nickname after the name (a Lucky card shows "Name ☆50") does not stop the match, under the
+            // narrow rule of `nicknameFollowsName`.
+            if let m = lucky.match, lucky.confidence >= Tuning.luckyNameConfidence, m.distance == 0, m.text.count >= 4,
+               m.whole || (a.nineSixteenBar == true && nicknameFollowsName(lucky.text, m, names)) {
                 nameRead = lucky
                 out.sharpness = a.sharpnessUp
             }

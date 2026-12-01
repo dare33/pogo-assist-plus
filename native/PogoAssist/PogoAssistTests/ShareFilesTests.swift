@@ -169,7 +169,7 @@ final class ShareFilesTests: XCTestCase {
     }
 
     @MainActor func testWithNoAccountTheShareSaysTheScanCannotBeFoundAndAReviewWithNoLogSaysSo() async throws {
-        let model = AppModel()
+        let model = AppModel(screenSize: CGSize(width: 440, height: 956), isPad: false)
         let before = model.account
         defer { model.account = before }
         model.account = nil
@@ -178,5 +178,213 @@ final class ShareFilesTests: XCTestCase {
         XCTAssertTrue(r.urls.isEmpty); XCTAssertEqual(r.message, ShareFiles.scanNotFound)
         let review = await model.reportShareFiles(.review)
         XCTAssertTrue(review.urls.isEmpty); XCTAssertNotNil(review.message)
+    }
+}
+
+/// The model takes the screen from the window rather than reading shared device state (the foldable iPhone Duo's `UIScreen.main` stays on
+/// the outer screen after it is opened). `AppModel.init` writes to defaults, so the class isolates itself:
+/// - `setUp` snapshots the app's whole `UserDefaults.standard` domain and the eight app-group `ReaderSettings` keys that `refreshReaderSettings`
+///   writes, then clears the stored paging choice and every stored command-set record, so each test starts from controlled state;
+/// - `tearDown` puts both back exactly (keys that did not exist are removed again).
+/// NOT restored: files the model touches (boxes, pending-scan folder, stray temporary copies) and the shared broadcast state. These tests
+/// do not change those on purpose, but an `AppModel` does read and tidy them as it starts.
+final class ScreenInjectionTests: XCTestCase {
+    private var savedDomain: [String: Any]?
+    private var savedGroup: [String: Any] = [:]
+    // The keys `ReaderSettings` writes (Shared/ReaderSettings.swift); the suite is private there, so the literals are repeated here.
+    private let groupKeys = ["storageCount", "eggCount", "scanIsFull", "scanAccount", "scanKind", "scanPass", "commandSizes", "autoEndPeriod"]
+    private var group: UserDefaults? { UserDefaults(suiteName: SharedStore.groupID) }
+    private let phone = CGSize(width: 440, height: 956)
+    private let duoOuter = CGSize(width: 466, height: 678)
+
+    override func setUp() {
+        super.setUp()
+        let standard = UserDefaults.standard
+        savedDomain = Bundle.main.bundleIdentifier.flatMap { standard.persistentDomain(forName: $0) }
+        for key in groupKeys { if let v = group?.object(forKey: key) { savedGroup[key] = v } }
+        // The literals are `Keys.hand` ("pagedByHand") and `Keys.set` ("voiceSet.") in AppModel.swift, which is private there.
+        for key in standard.dictionaryRepresentation().keys where key == "pagedByHand" || key.hasPrefix("voiceSet.") { standard.removeObject(forKey: key) }
+    }
+
+    override func tearDown() {
+        if let id = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: id)
+            if let savedDomain { UserDefaults.standard.setPersistentDomain(savedDomain, forName: id) }
+        }
+        for key in groupKeys {
+            if let v = savedGroup[key] { group?.set(v, forKey: key) } else { group?.removeObject(forKey: key) }
+        }
+        savedGroup = [:]
+        super.tearDown()
+    }
+
+    /// A stored TAP command set made for the 440x956 iPhone, for an account name of the test's own.
+    private func storeTapSetForPhone() throws {
+        let record = AppModel.SetRecord(kind: .tap, date: Date(), screen: "440x956 iPhone")
+        UserDefaults.standard.set(try JSONEncoder().encode(record), forKey: "voiceSet.screen-injection-test")
+    }
+
+    private func store(voice account: String, _ pace: VoiceCommandFile.Pace, screen: String?) throws {
+        let record = AppModel.VoiceRecord(storageCount: 100, covers: 100, pace: pace, date: Date(), screen: screen)
+        UserDefaults.standard.set(try JSONEncoder().encode(record), forKey: "voiceLast.\(account).\(pace.rawValue)")
+    }
+    private let older = Date(timeIntervalSince1970: 1_000_000), newer = Date(timeIntervalSince1970: 2_000_000)
+    private func store(set account: String, _ kind: VoiceCommandFile.SetKind, screen: String?, date: Date? = nil) throws {
+        UserDefaults.standard.set(try JSONEncoder().encode(AppModel.SetRecord(kind: kind, date: date ?? Date(), screen: screen)), forKey: "voiceSet.\(account)")
+    }
+    private func has(_ key: String) -> Bool { UserDefaults.standard.data(forKey: key) != nil }
+
+    private func clearStoredVoiceRecords() {
+        for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix("voiceLast.") || key.hasPrefix("voiceSet.") { UserDefaults.standard.removeObject(forKey: key) }
+    }
+
+    /// "I've done that": the records the warning flags go on every account, nothing else does, and the warning goes at once. Account A is selected.
+    @MainActor func testSayingItIsDoneClearsExactlyTheFlaggedRecordsOnEveryAccount() throws {
+        clearStoredVoiceRecords()
+        // The Duo open tall: no tap screen is checked there, so every tap record made on the phone is for another screen.
+        try store(voice: "scanfix-a", .tapNormal, screen: "440x956 iPhone")
+        try store(voice: "scanfix-a", .tapFast, screen: nil)
+        try store(voice: "scanfix-a", .swipeFast, screen: "440x956 iPhone")
+        try store(voice: "scanfix-b", .tapFast, screen: "440x956 iPhone")
+        try store(voice: "scanfix-b", .tapNormal, screen: "669x951 iPhone")   // made for this screen: stays
+        try store(voice: "scanfix-b", .swipeNormal, screen: nil)
+        try store(set: "scanfix-a", .tap, screen: "440x956 iPhone", date: older)
+        try store(set: "scanfix-b", .swipe, screen: "669x951 iPhone", date: newer)
+        let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
+        model.account = "scanfix-a"; model.loadVoiceRecord()
+        XCTAssertFalse(model.tapAvailable)
+        XCTAssertEqual(model.voiceRecords.keys.sorted { $0.rawValue < $1.rawValue }, [.swipeFast, .tapFast, .tapNormal], "the selected account's records are loaded")
+        XCTAssertNotNil(model.setRecord)
+        XCTAssertEqual(model.tapCommandsOnOtherScreens, [.tapNormal, .tapFast])
+        XCTAssertNotNil(model.tapCommandWarning)
+        XCTAssertTrue(model.tapDoneAvailable)
+        model.forgetTapCommandsOnOtherScreens()
+        for gone in ["voiceLast.scanfix-a.tapNormal", "voiceLast.scanfix-a.tapFast", "voiceLast.scanfix-b.tapFast", "voiceSet.scanfix-a"] { XCTAssertFalse(has(gone), gone) }
+        for kept in ["voiceLast.scanfix-a.swipeFast", "voiceLast.scanfix-b.tapNormal", "voiceLast.scanfix-b.swipeNormal", "voiceSet.scanfix-b"] { XCTAssertTrue(has(kept), kept) }
+        XCTAssertEqual(model.voiceRecords.keys.map(\.rawValue), ["swipeFast"], "the selected account's shown records follow")
+        XCTAssertNil(model.setRecord)
+        XCTAssertNil(model.tapCommandWarning)
+        XCTAssertFalse(model.tapDoneAvailable)
+        XCTAssertTrue(model.tapCommandsOnOtherScreens.isEmpty); XCTAssertFalse(model.tapSetOnOtherScreen)
+        model.forgetTapCommandsOnOtherScreens()   // nothing flagged now: changes nothing
+        XCTAssertTrue(has("voiceLast.scanfix-b.tapNormal") && has("voiceSet.scanfix-b"))
+    }
+
+    /// Account A holds this phone's (swipe) set, B an old tap set: clearing B's leaves A's, and the set still counts as made.
+    @MainActor func testClearingAnOldTapSetKeepsThisPhonesSetAndTheSetupStep() throws {
+        clearStoredVoiceRecords()
+        try store(set: "scanfix-a", .swipe, screen: "669x951 iPhone", date: newer)
+        try store(set: "scanfix-b", .tap, screen: "440x956 iPhone", date: older)
+        let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
+        model.account = "scanfix-a"; model.loadVoiceRecord()
+        XCTAssertTrue(model.tapSetOnOtherScreen); XCTAssertNotNil(model.tapCommandWarning); XCTAssertTrue(model.commandSetMade)
+        model.forgetTapCommandsOnOtherScreens()
+        XCTAssertFalse(has("voiceSet.scanfix-b")); XCTAssertTrue(has("voiceSet.scanfix-a"))
+        XCTAssertNil(model.tapCommandWarning)
+        XCTAssertTrue(model.commandSetMade)
+        XCTAssertNotNil(model.setRecord)
+    }
+
+    /// With only an old tap set and none for this phone, the warning stays and there is no action: importing this phone's set is what replaces it.
+    @MainActor func testAnOldTapSetAloneIsNotClearedAndOffersNoAction() throws {
+        clearStoredVoiceRecords()
+        try store(set: "scanfix-b", .tap, screen: "440x956 iPhone")
+        let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
+        model.account = "scanfix-a"; model.loadVoiceRecord()
+        XCTAssertNotNil(model.tapCommandWarning)
+        XCTAssertFalse(model.tapDoneAvailable)
+        XCTAssertNil(model.tapDoneQuestion)
+        model.forgetTapCommandsOnOtherScreens()
+        XCTAssertTrue(has("voiceSet.scanfix-b"))
+        XCTAssertNotNil(model.tapCommandWarning)
+    }
+
+    /// A swipe set older than the old tap set (a restore carried it over) proves nothing was made on this phone: the single is cleared, the set stays
+    /// flagged, and with only the set left there is no action.
+    @MainActor func testASingleIsClearedButAnOldTapSetWithNoNewerSetStaysFlagged() throws {
+        clearStoredVoiceRecords()
+        try store(voice: "scanfix-a", .tapFast, screen: "440x956 iPhone")
+        try store(set: "scanfix-a", .tap, screen: "440x956 iPhone", date: newer)
+        try store(set: "scanfix-b", .swipe, screen: "669x951 iPhone", date: older)
+        let model = AppModel(screenSize: CGSize(width: 669, height: 951), isPad: false)
+        model.account = "scanfix-a"; model.loadVoiceRecord()
+        XCTAssertTrue(model.tapDoneAvailable)
+        let before = try XCTUnwrap(model.tapDoneQuestion)
+        XCTAssertTrue(before.contains("\"Pogo fast scan\" and \"Silver compass\"") && !before.contains("imported the commands"), "the question covers only the single")
+        model.forgetTapCommandsOnOtherScreens()
+        XCTAssertFalse(has("voiceLast.scanfix-a.tapFast"))
+        XCTAssertTrue(has("voiceSet.scanfix-a") && has("voiceSet.scanfix-b"))
+        let warning = try XCTUnwrap(model.tapCommandWarning)
+        XCTAssertTrue(warning.contains("the old tap set") && !warning.contains("Delete") && warning.contains("they replace the old set"))
+        XCTAssertFalse(model.tapDoneAvailable, "only the set is flagged and nothing newer exists")
+        XCTAssertNil(model.tapDoneQuestion)
+    }
+
+    /// With no warning there is nothing to clear: a tap record made for this screen stays, whatever is pressed.
+    @MainActor func testATapRecordForThisScreenIsNeverCleared() throws {
+        clearStoredVoiceRecords()
+        try store(voice: "scanfix-a", .tapNormal, screen: "440x956 iPhone")
+        try store(set: "scanfix-a", .tap, screen: "440x956 iPhone")
+        let model = AppModel(screenSize: phone, isPad: false)
+        XCTAssertNil(model.tapCommandWarning)
+        XCTAssertFalse(model.tapDoneAvailable)
+        model.forgetTapCommandsOnOtherScreens()
+        XCTAssertTrue(has("voiceLast.scanfix-a.tapNormal") && has("voiceSet.scanfix-a"))
+    }
+
+    @MainActor func testAnIPhoneScreenAllowsTapsAndIsLabelled() {
+        let model = AppModel(screenSize: phone, isPad: false)
+        XCTAssertTrue(model.tapAvailable)
+        XCTAssertEqual(model.screenLabel, "440x956 iPhone")
+    }
+
+    @MainActor func testTheDuoOuterScreenHasNoTapPosition() {
+        let model = AppModel(screenSize: duoOuter, isPad: false)
+        XCTAssertFalse(model.tapAvailable)
+    }
+
+    @MainActor func testTheScreenGivenToInitDecidesThePagingDefaultInitRestores() throws {
+        try storeTapSetForPhone()
+        XCTAssertNil(UserDefaults.standard.object(forKey: "pagedByHand"), "no stored paging choice, so the default applies")
+        // The launch-order contract: `init` restores the paging from the command set for THIS screen, so the screen must be known before it runs.
+        let onPhone = AppModel(screenSize: phone, isPad: false)
+        XCTAssertEqual(onPhone.setKind, .tap)
+        XCTAssertTrue(onPhone.commandSetMade)
+        XCTAssertEqual(onPhone.pagedByHand, ScanKindAdvice.defaultsToHand(commandSetMade: true))
+        let onDuo = AppModel(screenSize: duoOuter, isPad: false)
+        XCTAssertEqual(onDuo.setKind, .swipe)
+        XCTAssertFalse(onDuo.commandSetMade)
+        XCTAssertEqual(onDuo.pagedByHand, ScanKindAdvice.defaultsToHand(commandSetMade: false))
+        XCTAssertNotEqual(onPhone.pagedByHand, onDuo.pagedByHand, "the two defaults differ, so this test can tell the screens apart")
+    }
+
+    @MainActor func testAScreenChangeUpdatesTheScreenAndNeverRestoresThePaging() throws {
+        try storeTapSetForPhone()
+        // Tap screen to swipe screen: the command set stops counting, and a wrong `restorePaging()` would turn hand paging on.
+        let model = AppModel(screenSize: phone, isPad: false)
+        XCTAssertFalse(model.pagedByHand)
+        model.screenChanged(size: duoOuter, isPad: false)
+        XCTAssertEqual(model.screenSize, duoOuter)
+        XCTAssertEqual(model.screenLabel, "466x678 iPhone")
+        XCTAssertFalse(model.commandSetMade)
+        XCTAssertFalse(model.pagedByHand, "a fold must not change how the scan is paged")
+        // The other way: a wrong `restorePaging()` would turn hand paging off.
+        let other = AppModel(screenSize: duoOuter, isPad: false)
+        XCTAssertTrue(other.pagedByHand)
+        other.screenChanged(size: phone, isPad: false)
+        XCTAssertTrue(other.commandSetMade)
+        XCTAssertTrue(other.pagedByHand)
+        // A choice flipped after init survives a change too.
+        other.pagedByHand = false
+        other.screenChanged(size: CGSize(width: 669, height: 951), isPad: false)
+        XCTAssertFalse(other.pagedByHand)
+        XCTAssertEqual(other.screenLabel, "669x951 iPhone")
+    }
+
+    @MainActor func testAnIPadIdiomIsLabelledIPad() {
+        let model = AppModel(screenSize: CGSize(width: 1032, height: 1376), isPad: true)
+        XCTAssertTrue(model.screenLabel.hasSuffix("iPad"), model.screenLabel)
+        model.screenChanged(size: CGSize(width: 1032, height: 1376), isPad: false)
+        XCTAssertTrue(model.screenLabel.hasSuffix("iPhone"), model.screenLabel)
     }
 }

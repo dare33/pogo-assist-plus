@@ -338,6 +338,23 @@ final class VoiceCommandFileTests: XCTestCase {
     func testTheTapSetIsThirteenCommandsAtTheMeasuredPoint() throws { try checkSet(.tap, tapPoint: tap) }
     func testTheSwipeSetIsThirteenCommands() throws { try checkSet(.swipe, tapPoint: nil) }
 
+    /// The swipe set is the only set made on the foldable iPhone Duo (no tap screen is checked there). Its points are fixed numbers, not scaled to the screen, so
+    /// each Duo size must hold all of them. The generator enforces no swipe margin (only a tap has an edge rule), so the test asks for 20 pt of clear screen.
+    func testEverySwipeSetPointLiesInsideEachDuoScreen() throws {
+        let data = try VoiceCommandFile.makeSet(kind: .swipe, now: now)
+        let gestures = try table(data).values.filter { $0["CustomType"] == .string("RunGesture") }
+        XCTAssertEqual(gestures.count, VoiceCommandFile.setSizes.count)
+        let margin = 20.0
+        for (w, h) in [(466.0, 678.0), (669.0, 951.0), (951.0, 669.0)] {
+            XCTAssertNil(VoiceCommandFile.tapPoint(width: w, height: h), "\(Int(w))x\(Int(h)) has no tap screen, so it gets the swipe set")
+            for g in gestures {
+                let pts = points(g["CustomGesture"])
+                XCTAssertFalse(pts.isEmpty)
+                XCTAssertTrue(pts.allSatisfy { $0.0 >= margin && $0.0 <= w - margin && $0.1 >= margin && $0.1 <= h - margin }, "\(Int(w))x\(Int(h)): a point is outside the screen or too near its edge")
+            }
+        }
+    }
+
     func testTheSetsShareNoIdentifierNorWordWithAnythingElse() throws {
         typealias P = VoiceCommandFile.Pace
         let tapIds = Set(try table(try VoiceCommandFile.makeSet(kind: .tap, tap: tap, screenWidth: 440, screenHeight: 956, now: now)).keys)

@@ -276,7 +276,7 @@ final class AppModel: ObservableObject {
 
     /// The report's input for a target, with the user's note. Reads files, so call it on the worker's queue or accept a short pause.
     private func reportInput(_ target: ReportTarget, note: String?) throws -> (input: ScanReportInput, previousHash: String?, previousSentAt: Date?) {
-        let app = ReportSupport.appInfo, device = ReportSupport.deviceInfo
+        let app = ReportSupport.appInfo, device = ReportSupport.deviceInfo(screenSize: screenSize)
         switch target {
         case .review:
             guard case .review(let r) = flow else { throw BoxStore.Failure.notFound(account: "", id: "review") }
@@ -436,7 +436,7 @@ final class AppModel: ObservableObject {
     @Published var setRecord: SetRecord?
     /// The records of every account on this phone, read from UserDefaults when they change (not on every render).
     private var deviceVoiceCache = [String: [(pace: VoiceCommandFile.Pace, screen: String?)]]()
-    private var deviceSetCache = [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]]()
+    private var deviceSetCache = [String: [(kind: VoiceCommandFile.SetKind, screen: String?, date: Date)]]()
     private func refreshDeviceRecords() { deviceVoiceCache = Self.deviceVoiceRecords(); deviceSetCache = Self.deviceSetRecords() }
 
     /// Tap on a checked screen, swipe elsewhere: the set's kind, and the pace every command of it pages at (the hint the reader gets).
@@ -460,8 +460,18 @@ final class AppModel: ObservableObject {
         return made ? nil : "The command set has not been made on this phone yet. Get the commands and import them, or Voice Control will not know \"Pogo scan 300\" and the others."
     }
 
-    /// Screen size in points, for the tap position check.
-    var screenSize: CGSize { UIScreen.main.bounds.size }
+    /// Screen size in points, for the tap position check. Given by the window (see `ScreenReader`), never read from shared device
+    /// state: on the foldable iPhone Duo `UIScreen.main` keeps reporting the outer screen after the phone is opened.
+    @Published private(set) var screenSize: CGSize
+    @Published private(set) var isPad: Bool
+
+    /// The window's screen moved (a fold or unfold, a move to another display). Only the two stored values change, so what derives from
+    /// the screen follows (`tapAvailable`, `setKind`, `commandSetMade`, the warnings, `screenLabel`). `pagedByHand` and `ReaderSettings`
+    /// are NOT recomputed: a fold in the middle of a scan must not touch scan settings.
+    func screenChanged(size: CGSize, isPad: Bool) {
+        if screenSize != size { screenSize = size }
+        if self.isPad != isPad { self.isPad = isPad }
+    }
     var offeredPaces: [VoiceCommandFile.Pace] { VoiceCommandFile.Pace.offered(tapAvailable: tapAvailable) }
     var tapAvailable: Bool { VoiceCommandFile.tapPoint(width: Double(screenSize.width), height: Double(screenSize.height)) != nil }
 
@@ -478,17 +488,29 @@ final class AppModel: ObservableObject {
     }
 
     /// "440x956 iPhone": the screen this command would be made for.
-    var screenLabel: String { VoiceCommandFile.screenLabel(width: Double(screenSize.width), height: Double(screenSize.height), isPad: UIDevice.current.userInterfaceIdiom == .pad) }
+    var screenLabel: String { VoiceCommandFile.screenLabel(width: Double(screenSize.width), height: Double(screenSize.height), isPad: isPad) }
 
     /// Every tap command made for this account is checked against the current screen, whatever pace is selected: on an unchecked
     /// screen the pace is forced to Swipe, but a tap command made earlier (Display Zoom turned on since, a restore onto another phone) is
     /// still installed in Voice Control.
     var tapCommandsOnOtherScreens: [VoiceCommandFile.Pace] {
-        var all = deviceVoiceCache
-        // What was just made for the selected account counts even before it is read back.
-        all[account ?? "", default: []].append(contentsOf: voiceRecords.map { (pace: $0.key, screen: $0.value.screen) })
-        return TapCommandCheck.onOtherScreens(accounts: all, current: screenLabel)
+        TapCommandCheck.onOtherScreens(accounts: allVoiceRecords, current: screenLabel)
     }
+
+    /// Every account's voice records, with what was just made for the selected account counted even before it is read back.
+    private var allVoiceRecords: [String: [(pace: VoiceCommandFile.Pace, screen: String?)]] {
+        var all = deviceVoiceCache
+        all[account ?? "", default: []].append(contentsOf: voiceRecords.map { (pace: $0.key, screen: $0.value.screen) })
+        return all
+    }
+    /// Every account's set record, with the selected account's as shown.
+    private var allSetRecords: [String: [(kind: VoiceCommandFile.SetKind, screen: String?, date: Date)]] {
+        var all = deviceSetCache
+        if let r = setRecord { all[account ?? "", default: []].append((kind: r.kind, screen: r.screen, date: r.date)) }
+        return all
+    }
+    /// The same without the dates, for the checks that do not need them.
+    private var allSetKinds: [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]] { allSetRecords.mapValues { $0.map { (kind: $0.kind, screen: $0.screen) } } }
 
     /// The voice records of every account on this device (Voice Control's commands are device-wide), from the stored keys `voiceLast.<account>.<pace>`.
     static func deviceVoiceRecords() -> [String: [(pace: VoiceCommandFile.Pace, screen: String?)]] {
@@ -503,18 +525,44 @@ final class AppModel: ObservableObject {
     }
     /// A TAP set made for another screen, on any account of this device.
     var tapSetOnOtherScreen: Bool {
-        var all = deviceSetCache
-        if let r = setRecord { all[account ?? "", default: []].append((kind: r.kind, screen: r.screen)) }
-        return TapCommandCheck.setOnOtherScreens(records: all.values.flatMap { $0 }, current: screenLabel)
+        TapCommandCheck.setOnOtherScreens(records: allSetKinds.values.flatMap { $0 }, current: screenLabel)
     }
-    var tapCommandWarning: String? { TapCommandCheck.warning(for: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen) }
+    var tapCommandWarning: String? {
+        TapCommandCheck.warning(for: tapCommandsOnOtherScreens, set: tapSetOnOtherScreen,
+                                screens: TapCommandCheck.flaggedScreens(voice: allVoiceRecords, sets: allSetKinds, current: screenLabel), current: screenLabel)
+    }
+    /// What "I've done that" would forget: the flagged records, and an old tap set only once this phone's set exists (`TapCommandCheck.recordsToClear`).
+    private var tapRecordsToClear: (voice: [(account: String, pace: VoiceCommandFile.Pace)], sets: [String]) {
+        TapCommandCheck.recordsToClear(voice: allVoiceRecords, sets: allSetRecords, current: screenLabel)
+    }
+    /// The action under the warning: only when there is something it may clear.
+    var tapDoneAvailable: Bool { let r = tapRecordsToClear; return !r.voice.isEmpty || !r.sets.isEmpty }
+    /// The question it asks first, covering exactly what would be forgotten.
+    var tapDoneQuestion: String? {
+        let r = tapRecordsToClear
+        return TapCommandCheck.deletedConfirmation(for: VoiceCommandFile.Pace.allCases.filter { p in r.voice.contains { $0.pace == p } }, set: !r.sets.isEmpty)
+    }
+
+    /// The player says they did what the warning asked (the app cannot see Voice Control). Forgets exactly `tapRecordsToClear`, on every account. Swipe
+    /// records, records for this screen and an old tap set with no set for this phone stay.
+    func forgetTapCommandsOnOtherScreens() {
+        let cleared = tapRecordsToClear
+        // The device caches are plain vars: clearing only other accounts' records publishes nothing else, and the screens would keep a stale warning.
+        objectWillChange.send()
+        let defaults = UserDefaults.standard
+        for r in cleared.voice { defaults.removeObject(forKey: Keys.voice + r.account + "." + r.pace.rawValue) }
+        for a in cleared.sets { defaults.removeObject(forKey: Keys.set + a) }
+        for r in cleared.voice where r.account == (account ?? "") { voiceRecords[r.pace] = nil }
+        if cleared.sets.contains(account ?? "") { setRecord = nil }
+        refreshDeviceRecords()
+    }
 
     /// The set records of every account on this device, from the stored keys `voiceSet.<account>`.
-    static func deviceSetRecords() -> [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]] {
-        var out = [String: [(kind: VoiceCommandFile.SetKind, screen: String?)]]()
+    static func deviceSetRecords() -> [String: [(kind: VoiceCommandFile.SetKind, screen: String?, date: Date)]] {
+        var out = [String: [(kind: VoiceCommandFile.SetKind, screen: String?, date: Date)]]()
         for (key, value) in UserDefaults.standard.dictionaryRepresentation() where key.hasPrefix(Keys.set) {
             guard let data = value as? Data, let rec = try? JSONDecoder().decode(SetRecord.self, from: data) else { continue }
-            out[String(key.dropFirst(Keys.set.count)), default: []].append((kind: rec.kind, screen: rec.screen))
+            out[String(key.dropFirst(Keys.set.count)), default: []].append((kind: rec.kind, screen: rec.screen, date: rec.date))
         }
         return out
     }
@@ -564,7 +612,10 @@ final class AppModel: ObservableObject {
         } catch { message = "The commands could not be made: \(Self.plain(error))" }
     }
 
-    init() {
+    /// The screen is known before the model exists: `init` restores the paging, which reads the command set for this screen.
+    init(screenSize: CGSize, isPad: Bool) {
+        self.screenSize = screenSize
+        self.isPad = isPad
         let root = BoxExportFile.boxesRoot
         // No place for the boxes: the library points at a path nothing can be written to (never the temporary folder), and `loadBox` shows the problem.
         storageMissing = root == nil

@@ -11,6 +11,8 @@ struct ScanView: View {
     @Environment(\.accent) private var accent
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.railActive) private var railActive
     @ScaledMetric(relativeTo: .subheadline) private var badgeSize: CGFloat = 36
     @AppStorage(ScanSteps.key) private var hiddenRaw = ""
     /// Editing the options replaces the steps. Decided once on appearing: the options card is always the first view of the start screen (Greg, 7 Oct 2026); "Done" then shows the steps.
@@ -51,6 +53,11 @@ struct ScanView: View {
     private static let bottomGap: CGFloat = 20
     private static let markMax: CGFloat = 240, markMin: CGFloat = 200
     private var words: ScanWords { ScanWords.current(model) }
+    /// The "?": the pages the person has hidden stay hidden; with all of them hidden it shows them all again.
+    private func showSteps() {
+        if hiddenRaw != "", visibleSteps.isEmpty { hiddenRaw = "" }
+        if !model.live { walkSteps = visibleSteps }
+    }
     private var visibleSteps: [Int] { ScanSteps.visible(raw: hiddenRaw, help: help) }
     /// The button can start a scan: not while editing, and a Full scan needs its count first.
     private var canStart: Bool { !editing && !model.fullScanNeedsCount && model.waitingScan == nil }
@@ -135,14 +142,23 @@ struct ScanView: View {
         .background(Theme.bg.ignoresSafeArea())
         .navigationTitle("Scan Pokémon")
         .navigationBarTitleDisplayMode(.inline)
+        // On the Duo the system bar's Back and "?" are not seen, so they are drawn in the rail (the account pill stays in the bar).
+        .navigationBarBackButtonHidden(railActive)
+        .railEscape { dismiss() }
+        .overlay(alignment: .topLeading) {
+            RailControls {
+                IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() }
+                if !model.scanDonePending {
+                    IconButton(systemImage: "questionmark", kind: .floating, label: "Show the steps again") { showSteps() }
+                }
+            } inline: { EmptyView() }
+        }
         .toolbar {
             ToolbarItem(placement: .principal) { AccountPill(locksWhileReviewing: true) }
             ToolbarItem(placement: .topBarTrailing) {
-                if !model.scanDonePending {
-                    // The pages the person has hidden stay hidden; with all of them hidden the "?" shows them all again.
+                if !model.scanDonePending && !railActive {
                     Button {
-                        if hiddenRaw != "", visibleSteps.isEmpty { hiddenRaw = "" }
-                        if !model.live { walkSteps = visibleSteps }
+                        showSteps()
                     } label: {
                         Image(systemName: "questionmark").font(.figtree(16, .bold)).foregroundStyle(Theme.muted)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
@@ -159,16 +175,20 @@ struct ScanView: View {
             SetupSheet(openSetup: { showSetupSheet = false; setupPage = .nextStep },
                        scanAnyway: { startAfterSheet = true; showSetupSheet = false })
                 .environment(\.accent, accent)
+                .environment(\.wideLayout, false)
         }
         .sheet(isPresented: $showAppraisal) {
             AppraisalSheet { showAppraisal = false }
                 .presentationDetents([.large]).presentationCornerRadius(Theme.Radius.sheet).presentationDragIndicator(.visible)
                 .environment(\.accent, accent)
+                .environment(\.wideLayout, false)
         }
         .fullScreenCover(isPresented: Binding(get: { walkSteps != nil }, set: { if !$0 { walkSteps = nil } })) {
             if let steps = walkSteps {
                 ScanWalkthrough(steps: steps, words: words, pass: model.scanPass, takesBack: !model.game.failed, hiddenRaw: $hiddenRaw) { walkSteps = nil }
                     .environment(\.accent, accent)
+                    .environment(\.wideLayout, false)
+                    .reportsScreen(to: model)
             }
         }
         // The broadcast has started: the guide, if it was open, has done its job.
@@ -363,9 +383,7 @@ struct ScanView: View {
             Text(warning).font(.secondary).foregroundStyle(Theme.orangeInk)
             Text("The scan ends by itself only with the commands: get them first (Get ready to scan, step 2). Until then nothing ends the scan but you, from the red bar.").font(.secondary).foregroundStyle(Theme.muted)
         }
-        if let warning = model.tapCommandWarning {
-            Label(warning, systemImage: "exclamationmark.octagon.fill").font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.red)
-        }
+        TapCommandWarningView()
         if model.endedWithoutFinish {
             Text("The last broadcast stopped without finishing. Its readings will be offered for review.").font(.secondary).foregroundStyle(Theme.muted)
         }

@@ -167,6 +167,25 @@ public func matchName(_ text: String, _ candidates: [NameCandidate], maxRatio: D
     return best
 }
 
+/// Words a name's prefix or suffix can be besides the species: the regional and Mega forms the game prints in front of a name.
+private let formWords: Set<String> = ["alolan", "galarian", "hisuian", "paldean", "mega", "primal"]
+
+/// Whether a read that matched a species WITHOUT using its whole text (`NameMatch.whole` false) is a species name followed by a nickname
+/// ("Name ☆50"), which a Lucky card in the 9:16 layout shows. `matchName` also matches a read by dropping its FIRST word, or by dropping
+/// words that are themselves a species ("<species A> <species B>" matches B), and a misread regional prefix drops the form, so the
+/// narrow rule is: the match is exact (distance 0), the species is at the START of the read text (the variant that drops trailing words),
+/// and what follows it is neither a species name nor a regional or Mega word, as a whole or word by word. Anything else is not a name.
+public func nicknameFollowsName(_ readText: String, _ m: NameMatch, _ candidates: [NameCandidate]) -> Bool {
+    guard m.distance == 0 else { return false }
+    let norm = normalise(readText)
+    guard norm.hasPrefix(m.text + " ") else { return false }
+    let rest = String(norm.dropFirst(m.text.count)).trimmingCharacters(in: .whitespaces)
+    let keys = Set(candidates.map(\.key))
+    let parts = rest.split(separator: " ").map(String.init)
+    for piece in [rest] + parts where keys.contains(piece) || formWords.contains(piece) { return false }
+    return true
+}
+
 /// Fault 1: Vision, unlike Tesseract, may return the gender symbol itself ("Nidoran♀"). When the
 /// raw text carries one, that is the sex; a stray letter or digit in its place is no evidence.
 public func nidoranSex(inRawText text: String) -> String? {
