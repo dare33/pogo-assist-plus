@@ -13,9 +13,8 @@ final class WideLayoutTests: XCTestCase {
         XCTAssertEqual(ScanView.markSize(free: 120, editing: true), 120)
         XCTAssertEqual(ScanView.markSize(free: 119, editing: true), 120)
         XCTAssertEqual(ScanView.markSize(free: -300, editing: true), 120)
-        // The one-line banner is for the iPhone Duo's two short screens, not a normal iPhone.
-        XCTAssertLessThan(678, ScanView.shortScreen); XCTAssertLessThan(669, ScanView.shortScreen)
-        XCTAssertGreaterThan(874 - 62 - 34, ScanView.shortScreen)   // iPhone 17: the screen less its top and bottom insets
+        // The threshold for the one-line banner sits between the iPhone Duo's two short screens (678 and 669 pt before any inset) and an upright iPhone 17's view (about 770 pt).
+        XCTAssertGreaterThan(ScanView.shortScreen, 678); XCTAssertLessThan(ScanView.shortScreen, 760)
     }
 
     func testThresholdSeparatesTheTargetWindows() {

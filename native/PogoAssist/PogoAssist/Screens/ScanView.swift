@@ -52,9 +52,9 @@ struct ScanView: View {
     /// Free space between the bottom of the content and the screen edge.
     private static let bottomGap: CGFloat = 20
     private static let markMax: CGFloat = 240, markMin: CGFloat = 200
-    /// With the options open the button gives way, down to this, so the whole options card is on the screen (Greg, 1 Dec 2026). Still the largest thing on the screen.
+    /// With the options open the button gives way, down to this, so the whole options card is on the screen (Greg, 1 Dec 2026). Still the largest control on the screen.
     static let markMinEditing: CGFloat = 120
-    /// A screen this short (the iPhone Duo, folded or open and wide) gets the one-line banner.
+    /// A screen this short gets the one-line banner: the iPhone Duo folded or open and wide (about 620 pt of height here), and a small or sideways iPhone or iPad. An iPhone 17 upright has about 770.
     static let shortScreen: CGFloat = 720
     /// The mark button's size for the free height `free`. Pure, so the rule can be tested.
     static func markSize(free: CGFloat, editing: Bool) -> CGFloat { max(editing ? markMinEditing : markMin, min(markMax, free)) }

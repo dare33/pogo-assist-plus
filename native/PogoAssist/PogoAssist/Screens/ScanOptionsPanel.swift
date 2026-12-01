@@ -43,7 +43,7 @@ struct ScanOptionsEditor: View {
     @FocusState private var eggsFocused: Bool
     @FocusState private var partialFocused: Bool
     @Environment(\.accent) private var accent
-    /// The least width of a number field: room for four digits (and the "Count" prompt) in its 20 pt heavy face, growing with the text size up to the field's 120 pt limit.
+    /// The least width of a number field: room for four digits (and the "Count" prompt) in its 20 pt heavy face, growing with the text size up to 96 pt (past that the title, which wraps, needs the room more).
     @ScaledMetric(relativeTo: .title3) private var fieldMin: CGFloat = 72
 
     var body: some View {
@@ -128,27 +128,30 @@ struct ScanOptionsEditor: View {
     private var kindPicker: some View {
         // Three equal segments where they fit with room round each label. Where they do not (the folded iPhone Duo: "Add and update" filled its third edge to edge), each
         // segment is as wide as its own label and the spare width goes between them (Greg, 1 Dec 2026: the selected mark was too large for the space folded).
+        // Where neither fits on one line (the largest text sizes), the equal segments with their labels wrapped, as before.
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: 0) { kindButtons(fill: true) }
-            HStack(spacing: 0) { kindButtons(fill: false) }
+            HStack(spacing: 0) { kindButtons(fill: true, wraps: false) }
+            HStack(spacing: 0) { kindButtons(fill: false, wraps: false) }
+            HStack(spacing: 0) { kindButtons(fill: true, wraps: true) }
         }
         .padding(4).background(Theme.off, in: Capsule())
     }
 
-    @ViewBuilder private func kindButtons(fill: Bool) -> some View {
-        kindButton("Full scan", on: model.scanKind == .full, fill: fill) { model.scanKind = .full }
+    @ViewBuilder private func kindButtons(fill: Bool, wraps: Bool) -> some View {
+        kindButton("Full scan", on: model.scanKind == .full, fill: fill, wraps: wraps) { model.scanKind = .full }
         if !fill { Spacer(minLength: 0) }
-        kindButton("Add and update", on: model.scanKind == .partial && model.scanPass == nil, fill: fill) { model.scanPass = nil; model.scanKind = .partial }
+        kindButton("Add and update", on: model.scanKind == .partial && model.scanPass == nil, fill: fill, wraps: wraps) { model.scanPass = nil; model.scanKind = .partial }
         if !fill { Spacer(minLength: 0) }
         // One option for the filtered passes; the kind (Shadow, Purified, Dynamax, Gigantamax; Lucky, Shiny and Background are listed as coming soon) is chosen inside it, and each kind is its own run and its own save.
-        kindButton("Special scan", on: model.scanPass != nil, id: "scan-kind-special", fill: fill) { if model.scanPass == nil { model.scanPass = .shadow } }
+        kindButton("Special scan", on: model.scanPass != nil, id: "scan-kind-special", fill: fill, wraps: wraps) { if model.scanPass == nil { model.scanPass = .shadow } }
     }
 
-    private func kindButton(_ title: String, on: Bool, id: String? = nil, fill: Bool, action: @escaping () -> Void) -> some View {
+    private func kindButton(_ title: String, on: Bool, id: String? = nil, fill: Bool, wraps: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.figtree(14, .bold, relativeTo: .subheadline)).foregroundStyle(on ? accent.onSolid : Theme.muted)
-                .lineLimit(1).minimumScaleFactor(fill ? 1 : 0.85)
-                .padding(.horizontal, fill ? 12 : 10)
+                .multilineTextAlignment(.center).lineLimit(wraps ? nil : 1)
+                // 14 pt a side in the equal layout: with less, the folded Duo's 310 pt took the equal segments by a third of a point.
+                .padding(.horizontal, wraps ? 0 : (fill ? 14 : 10))
                 .frame(maxWidth: fill ? .infinity : nil, minHeight: fill ? 40 : 34)
                 .background(on ? accent.solid : Color.clear, in: Capsule())
                 .frame(minHeight: 44).contentShape(Capsule())
@@ -166,7 +169,7 @@ struct ScanOptionsEditor: View {
             TextField(prompt, text: text)
                 .keyboardType(.numberPad).multilineTextAlignment(.trailing)
                 .font(.figtree(20, .heavy, relativeTo: .title3)).foregroundStyle(accent.ink)
-                .frame(minWidth: min(fieldMin, 120), maxWidth: 120).focused(focus)
+                .frame(minWidth: min(fieldMin, 96), maxWidth: 120).focused(focus)
             Image(systemName: "pencil").font(.figtree(14, .bold)).foregroundStyle(accent.ink).accessibilityHidden(true)
         }
         .padding(.horizontal, 14).frame(minHeight: 56)

@@ -300,8 +300,8 @@ final class ScanScreensTests: XCTestCase {
         }
     }
 
-    /// "Done" sits on the card's title line for every kind, and the card is only as tall as the chosen kind needs: Add and update, with no fields when paging by hand,
-    /// leaves the mark button at least the room Full scan does (Greg, 1 Dec 2026: no empty band at the foot of the card; the scan button is the screen's main control).
+    /// "Done" sits on the card's title line for Full scan and for Add and update, and the card is only as tall as the chosen kind needs: Add and update, with no fields
+    /// when paging by hand, is the shorter card, so its title starts lower (Greg, 1 Dec 2026: no empty band at the foot of the card; the scan button is the screen's main control).
     func testDoneIsOnTheTitleLineAndTheCardFitsItsKind() throws {
         let app = openScan(["-appearance", "light"])
         rememberOptions(app)
@@ -320,7 +320,7 @@ final class ScanScreensTests: XCTestCase {
         sleep(1)
         XCTAssertTrue(done.isHittable)
         XCTAssertLessThan(abs(done.frame.midY - title.frame.midY), 30, "Done stays on the title line")
-        XCTAssertGreaterThanOrEqual(title.frame.minY, fullTitle.minY - 1, "the shorter card starts no higher")
+        XCTAssertGreaterThan(title.frame.minY, fullTitle.minY + 50, "the card is shorter without the fields, so it starts lower")
         XCTAssertGreaterThanOrEqual(mark.frame.height, fullMark.height - 1, "the mark button is no smaller for the shorter card")
         XCTAssertFalse(app.textFields["Count"].exists, "the hidden section is not offered")
         shot("scan-editor-add-light")

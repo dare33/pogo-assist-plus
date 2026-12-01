@@ -3,14 +3,16 @@ import SwiftUI
 /// The three places the Scan screen points at "Get ready to scan": the banner at the top (always), the "N setup steps left · Finish" line above the mark button (while steps are
 /// left) and the small sheet that comes before a scan when setup is not done.
 
-/// The top banner. One Panel: the icon well, the text, a chevron. Tapping it opens the checklist.
+/// The top banner. One Panel: the icon well, the text, a chevron. Tapping it opens the checklist (on a short screen the chevron does, and the text opens and closes the message: `collapsible`).
 struct SetupBanner: View {
     static let firstSentence = "Important! Before you start your scan please ensure that you have opened your first Pokémon's appraisal in Pokémon GO."
     static let setupSentence = " For first time users, set your device up to work with Pogo Assist by tapping this banner."
+    /// The same sentence where tapping the text only opens and closes the message (`collapsible`): it names the control that does open the checklist.
+    static let setupSentenceArrow = " For first time users, set your device up to work with Pogo Assist by tapping the arrow."
     var action: () -> Void
     @EnvironmentObject var model: AppModel
-    /// Once setup is done only the first sentence is shown; tapping the banner still opens "Get ready to scan".
-    private var text: String { model.setup.isDone ? Self.firstSentence : Self.firstSentence + Self.setupSentence }
+    /// Once setup is done only the first sentence is shown; the banner (its chevron, when `collapsible`) still opens "Get ready to scan".
+    private var text: String { model.setup.isDone ? Self.firstSentence : Self.firstSentence + (collapsible ? Self.setupSentenceArrow : Self.setupSentence) }
 
     /// On a short screen (`ScanView.shortScreen`) the banner shows one line until its body is tapped, and the chevron alone opens the checklist (Greg, 1 Dec 2026:
     /// folded, the whole message took room the scan button and the options card need). Elsewhere the whole banner is one button, as before.
@@ -40,6 +42,7 @@ struct SetupBanner: View {
                 }
                 .buttonStyle(PressStyle())
                 .accessibilityLabel(text)
+                .accessibilityValue(expanded ? "Expanded" : "Collapsed")
                 .accessibilityHint(expanded ? "Shows less" : "Shows the whole message")
                 .accessibilityIdentifier("setup-banner-message")
                 Button(action: action) {
