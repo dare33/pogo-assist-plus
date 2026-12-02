@@ -198,17 +198,17 @@ struct BoxView: View {
 
     // MARK: header
 
-    /// The header's buttons are live: this tab is shown, and the list is not covered by a species' copies in the split. A button covered that way is invisible but, like a menu in
-    /// a hidden stack, stays reachable by accessibility, so it is left out. On the Duo they are in the rail (`RailControls`), which keeps them: there they are never drawn here.
-    private var headerLive: Bool { active && (split.copies == nil || railActive) }
+    /// The list is covered by a species' copies in the split, so its header is not on show. A button covered that way is invisible but, like a menu in a hidden stack, stays
+    /// reachable by accessibility, so it is left out. On the Duo they are in the rail (`RailControls`), which keeps them: there they are never drawn here.
+    private var headerCovered: Bool { split.copies != nil && !railActive }
 
     private var header: some View {
-        TabHeader(title: "My Pokémon", showsAccount: headerLive) {
-            if !model.entries.isEmpty && headerLive {
+        TabHeader(title: "My Pokémon", showsAccount: active && !headerCovered) {
+            if !model.entries.isEmpty && !headerCovered {
                 IconButton(systemImage: "square.and.arrow.up", kind: .floating, label: "Export") { choosingExport = true }
                     .exportChoice(isPresented: $choosingExport) { format in Task { await model.export(format) } }
             }
-            if headerLive { MoreButton() }
+            if active && !headerCovered { MoreButton() }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if headerHeight != $0 { headerHeight = $0 } }
     }
