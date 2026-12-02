@@ -82,4 +82,20 @@ final class BoxSplitTests: XCTestCase {
         XCTAssertTrue(SideScroll.hasMore(contentMaxX: 560, width: 332))
         XCTAssertTrue(SideScroll.hasMore(contentMaxX: 400, width: 332), "still more when scrolled part way")
     }
+
+    func testALateDeleteLeavesACopyChosenAfterwards() {
+        // Copy a is deleted while b is already the chosen one: the box change leaves b alone (the page no longer closes itself on a delete).
+        var s = BoxSplitState()
+        s.choose(CopyRoute(id: "b", league: nil))
+        s.reconcile(applies: true, exists: { $0 != "a" })
+        XCTAssertEqual(s.chosenId, "b")
+        s.reconcile(applies: true, exists: { $0 != "b" })
+        XCTAssertNil(s.chosen)
+    }
+
+    func testAPickedCopyThatIsGoneIsNoLongerPicked() {
+        XCTAssertEqual(SpeciesListView.surviving(["a", "b"], members: ["b", "c"]), ["b"])
+        XCTAssertEqual(SpeciesListView.surviving(["a"], members: ["b"]), [])
+        XCTAssertEqual(SpeciesListView.surviving([], members: ["b"]), [])
+    }
 }

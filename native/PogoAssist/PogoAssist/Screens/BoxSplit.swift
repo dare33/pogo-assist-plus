@@ -126,6 +126,8 @@ struct PagePaneButtons: View {
     let onClose: () -> Void
 
     var body: some View {
+    /// The Pokémon's name, for the Close button's label.
+    let name: String
         HStack(spacing: 0) {
             if let search {
                 circle("magnifyingglass", "Copy search", ink: Theme.orangeInk, identifier: "search-chip", action: onSearch).accessibilityValue(search)
@@ -133,7 +135,7 @@ struct PagePaneButtons: View {
             circle("pencil", "Fix a value", identifier: "box-split-edit", action: onEdit)
                 .disabled(editDisabled).opacity(editDisabled ? 0.4 : 1)
                 .accessibilityHint(editDisabled ? "Fixing changes the normal values. Switch to Normal first." : "")
-            circle("xmark", "Close", identifier: "box-split-close", action: onClose)
+            circle("xmark", "Close \(name)", identifier: "box-split-close", action: onClose)
         }
         // The glyphs sit in 32 pt circles that would outgrow their row at the accessibility sizes (the split does not apply there, but a page may be kept while the size changes).
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -151,7 +153,14 @@ struct PagePaneButtons: View {
     }
 }
 
-// MARK: a row that scrolls sideways, faded at its end
+extension View {
+    /// The VoiceOver escape gesture (two-finger Z) does `action` in a pane of the split, where the system's own escape has no pushed screen to leave. Nothing when there is none.
+    @ViewBuilder func paneEscape(_ action: (() -> Void)?) -> some View {
+        if let action { accessibilityAction(.escape) { action() } } else { self }
+    }
+}
+
+// MARK: a row that scrolls sideways, faded at its ends
 
 /// Where a sideways row has more to scroll: its content ends beyond the width it is shown in.
 enum SideScroll {

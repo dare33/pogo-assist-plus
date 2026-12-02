@@ -92,6 +92,9 @@ struct SpeciesListView: View {
         .hidesTabBar(pane == nil)   // in the split the floating bar stays: this is not a pushed screen
         .confirmDelete($deleting)
         .onChange(of: ms.isEmpty) { _, empty in if empty { if let pane { pane.closeCopies() } else { dismiss() } } }
+        // A copy deleted from the page beside the list (the split) must not stay picked: "1 selected" and an Export of nothing.
+        .onChange(of: ids) { _, now in picked = Self.surviving(picked, members: now) }
+        .paneEscape(pane.map { p in { p.closeCopies() } })
     }
 
     // MARK: header
@@ -224,6 +227,9 @@ struct SpeciesListView: View {
         if let pane { Button(action: { pane.choose(CopyRoute(id: id, league: nil)) }, label: label) } else { NavigationLink(value: id, label: label) }
     }
 
+    /// The picked copies that are still in the list.
+    static func surviving(_ picked: Set<String>, members: [String]) -> Set<String> { picked.intersection(members) }
+
     private func toggle(_ id: String) { if picked.contains(id) { picked.remove(id) } else { picked.insert(id) } }
 
     private func row(_ it: BoxIndex.Item, last: Bool) -> some View {
@@ -278,7 +284,8 @@ struct SpeciesListView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .frame(minHeight: 56)
-        .background(on || pane?.chosen == it.id ? accent.tint : .clear)
+        // In Select mode tint means picked, so the chosen copy is not tinted then.
+        .background(on || (!selecting && pane?.chosen == it.id) ? accent.tint : .clear)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) { if !last { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, selecting ? 54 : 16) } }
     }

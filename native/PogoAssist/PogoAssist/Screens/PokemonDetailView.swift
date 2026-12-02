@@ -93,7 +93,10 @@ struct PokemonDetailView: View {
         .background(Theme.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .hidesTabBar(!inPane)
-        .confirmDelete($deleting) { if let onClose { onClose() } else { dismiss() } }
+        // In the split the box changing closes the page if it is the chosen copy that is gone (`BoxSplitState.reconcile`): closing here would also close a copy chosen after the
+        // delete was asked for.
+        .confirmDelete($deleting) { if !inPane { dismiss() } }
+        .paneEscape(onClose)
         .onChange(of: model.advice) { _, new in adviceGen += 1; if case .ready = new { PageTimings.advice("whole box") } }
         .onChange(of: model.familyStamp) { _, _ in adviceGen += 1 }
         .onChange(of: markKey) { _, _ in PageTimings.drawn() }
@@ -131,7 +134,7 @@ struct PokemonDetailView: View {
     private func paneButtons(_ e: BoxEntry) -> PagePaneButtons? {
         guard let onClose else { return nil }
         let search = GameSearch.text([GameSearch.part(row: e.row)])
-        return PagePaneButtons(search: search, editDisabled: megaShown(e) != nil,
+        return PagePaneButtons(name: shown(e).row.title, search: search, editDisabled: megaShown(e) != nil,
                                onSearch: { if let search { UIPasteboard.general.string = search; showToast("Copied") } },
                                onEdit: { fixing = true }, onClose: onClose)
     }
