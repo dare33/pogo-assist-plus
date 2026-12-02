@@ -128,12 +128,12 @@ final class BoxSplitScreenTests: XCTestCase {
         row.tap()
         XCTAssertTrue(any(app, "details-card").waitForExistence(timeout: 10))
         XCTAssertTrue(row.isSelected, "the chosen copy's row is selected in the copies list")
-        XCTAssertTrue(app.buttons["Export"].exists && app.buttons["More"].firstMatch.exists, "the list's controls stay while a copy is chosen")
 
         // Back returns to the species list with Moltres still open.
         back.tap()
         XCTAssertTrue(app.buttons["see-all"].waitForExistence(timeout: 10), "the species is still open on the list")
         XCTAssertFalse(back.exists)
+        XCTAssertTrue(app.buttons["Export"].exists && app.buttons["More"].firstMatch.exists, "the list's share and more buttons are back with the list")
         XCTAssertTrue(any(app, "details-card").exists, "the choice is kept")
     }
 

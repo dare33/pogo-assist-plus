@@ -18,6 +18,7 @@ struct BoxView: View {
     @StateObject private var store = BoxIndexStore()
     /// The tab lays out wide (`WideLayout.lays`): the list and the Pokémon page go side by side (`BoxSplit`).
     @Environment(\.wideLayout) private var wideLayout
+    @Environment(\.railActive) private var railActive
     /// What the split shows (the chosen copy, the species whose copies fill the left pane); idle and ignored while the tab is not wide.
     @State private var split = BoxSplitState()
     /// The header's measured height, so the page pane's first card starts level with the list's search field under it.
@@ -197,13 +198,17 @@ struct BoxView: View {
 
     // MARK: header
 
+    /// The header's buttons are live: this tab is shown, and the list is not covered by a species' copies in the split. A button covered that way is invisible but, like a menu in
+    /// a hidden stack, stays reachable by accessibility, so it is left out. On the Duo they are in the rail (`RailControls`), which keeps them: there they are never drawn here.
+    private var headerLive: Bool { active && (split.copies == nil || railActive) }
+
     private var header: some View {
-        TabHeader(title: "My Pokémon", showsAccount: active) {
-            if !model.entries.isEmpty {
+        TabHeader(title: "My Pokémon", showsAccount: headerLive) {
+            if !model.entries.isEmpty && headerLive {
                 IconButton(systemImage: "square.and.arrow.up", kind: .floating, label: "Export") { choosingExport = true }
                     .exportChoice(isPresented: $choosingExport) { format in Task { await model.export(format) } }
             }
-            if active { MoreButton() }
+            if headerLive { MoreButton() }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if headerHeight != $0 { headerHeight = $0 } }
     }
