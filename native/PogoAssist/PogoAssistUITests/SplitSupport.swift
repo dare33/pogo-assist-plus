@@ -18,10 +18,10 @@ extension XCUIApplication {
         if splitActive { buttons["box-split-copies-back"].tap() } else { buttons["Back"].tap() }
     }
 
-    /// The horizontal middle of My Pokémon's list: the screen's on a phone, the list pane's in the split. A species row is the measure: its card has equal margins either side
-    /// (the search field's text box has not, with its icon and clear button).
     /// Where a drag on the list starts, as a fraction of the screen's width: the middle on a phone (as it always was), the list pane's middle in the split.
     var listDX: CGFloat { splitActive ? listCentreX / frame.width : 0.5 }
 
+    /// The horizontal middle of My Pokémon's list: the screen's on a phone, the list pane's in the split. A species row is the measure: its card has equal margins either side
+    /// (the search field's text box has not, with its icon and clear button).
     var listCentreX: CGFloat { buttons.matching(identifier: "species-row").firstMatch.frame.midX }
 }
