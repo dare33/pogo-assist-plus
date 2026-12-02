@@ -73,19 +73,25 @@ extension View {
 
 // MARK: the page pane
 
-/// The pane beside the list before a copy is chosen: the opened species' name over its "YOUR BEST" cards (a tap chooses the copy), or, with nothing to show, a quiet line.
+/// The pane beside the list before a copy is chosen. With a species open: its name over its "YOUR BEST" cards (a tap chooses the copy), or, when it has none, over a quiet
+/// line that says what to do. With nothing open: the placeholder.
 struct BoxSplitBest: View {
     let title: String?
     let cards: [BestCard]
 
     var body: some View {
-        if let title, !cards.isEmpty {
+        if let title {
             ScrollView {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(title).font(.figtree(24, .heavy, relativeTo: .title)).foregroundStyle(Theme.ink).padding(.horizontal, 6)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("box-split-species")
-                    SpeciesBestSection(cards: cards, inert: false)
+                    if cards.isEmpty {
+                        Text("Choose a copy on the left").font(.figtree(15, .semibold, relativeTo: .subheadline)).foregroundStyle(Theme.muted).padding(.horizontal, 6)
+                            .accessibilityIdentifier("box-split-choose-copy")
+                    } else {
+                        SpeciesBestSection(cards: cards, inert: false)
+                    }
                 }
                 .padding(.bottom, 24)
             }
