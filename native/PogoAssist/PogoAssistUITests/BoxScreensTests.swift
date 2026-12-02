@@ -90,8 +90,8 @@ final class BoxScreensTests: XCTestCase {
         shot("box-06-\(mode)-detail")
         app.swipeUp()
         shot("box-06b-\(mode)-detail-lower")
-        app.buttons["Back"].tap()
-        app.buttons["Back"].tap()
+        app.leavePage()
+        app.leaveCopies()
 
         // A detail with a check.
         if toCheck.exists {
@@ -103,8 +103,8 @@ final class BoxScreensTests: XCTestCase {
             XCTAssertTrue(app.buttons["These values are right"].waitForExistence(timeout: 5), "a Pokémon with a check shows the button")
             sleep(1)
             shot("box-07-\(mode)-detail-check")
-            app.buttons["Back"].tap()
-            app.buttons["Back"].tap()
+            app.leavePage()
+            app.leaveCopies()
             app.buttons["All"].tap()
         }
     }
@@ -389,7 +389,7 @@ final class BoxScreensTests: XCTestCase {
                     shot("how-it-was-read-open")
                 }
             }
-            app.buttons["Back"].tap()
+            app.leavePage()
             _ = app.buttons.matching(identifier: "pokemon-row").firstMatch.waitForExistence(timeout: 5)
         }
         XCTAssertTrue(sawSpare, "one of the Moltres is a spare for a better copy")
@@ -397,7 +397,7 @@ final class BoxScreensTests: XCTestCase {
 
         // The chip must appear somewhere, or the wording check above could never fail: in the 51-Pokémon sample the Zamazenta (Hero) with CP 2661 and
         // IVs 13/10/11 has an Advice build that covers Master League, so its Master League card carries "Advice builds it".
-        app.buttons["Back"].tap()
+        app.leaveCopies()
         let search = app.textFields["box-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5)); search.tap(); search.typeText("Zamazenta")
         let zam = app.buttons.matching(NSPredicate(format: "identifier == 'species-row' AND label BEGINSWITH 'Zamazenta'")).firstMatch
@@ -484,9 +484,9 @@ final class BoxScreensTests: XCTestCase {
         shot("mega-light-04-detail-mega")
         app.swipeUp()
         shot("mega-light-05-detail-mega-lower")
-        app.buttons["Back"].tap()
+        app.leavePage()
         XCTAssertTrue(app.buttons.matching(identifier: "pokemon-row").firstMatch.waitForExistence(timeout: 5), "back to the species list before the second Back")
-        app.buttons["Back"].tap()
+        app.leaveCopies()
 
         // Settings > Mega Pokémon sets where the switch starts.
         let more = app.buttons["More"]
@@ -594,8 +594,8 @@ final class BoxScreensTests: XCTestCase {
     }
 
     private func closeLeagueDetail(_ app: XCUIApplication) {
-        app.buttons["Back"].tap()
-        app.buttons["Back"].tap()
+        app.leavePage()
+        app.leaveCopies()
         let clear = app.buttons["Clear search"]
         if clear.waitForExistence(timeout: 3) { clear.tap() }
     }
@@ -817,7 +817,7 @@ final class BoxScreensTests: XCTestCase {
         shot("dynamax-mark-light")
 
         // Back to the list and reopen the same Pokémon (the first row again): the flag was saved with the box.
-        app.buttons["Back"].tap()
+        app.leavePage()
         XCTAssertTrue(members.firstMatch.waitForExistence(timeout: 5))
         members.firstMatch.tap()
         XCTAssertTrue(app.buttons["Fix a value"].waitForExistence(timeout: 5))

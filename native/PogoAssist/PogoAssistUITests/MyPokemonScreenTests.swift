@@ -114,7 +114,7 @@ final class MyPokemonScreenTests: XCTestCase {
         XCTAssertTrue(app.buttons["Export"].exists && app.buttons["More"].firstMatch.exists)
         let title = titleEl.frame, account = accountEl?.frame ?? .zero
         XCTAssertLessThan(account.maxX, title.minX, "the account name is on the left of the title")
-        XCTAssertEqual(title.midX, app.frame.midX, accuracy: 3, "the title is centred")
+        XCTAssertEqual(title.midX, app.listCentreX, accuracy: 3, "the title is centred on the list (the screen's middle on a phone)")
     }
 
     func testASpeciesOpensAndClosesInPlace() throws {
@@ -318,7 +318,7 @@ final class MyPokemonScreenTests: XCTestCase {
     /// first on the list, directly under its top, and still there once any momentum would have run out.
     func testALetterPressedWhileTheListIsStillScrollingJumpsThere() throws {
         let app = bigBoxApp()
-        let height = app.frame.height, x = app.frame.midX, listTop = app.textFields["box-search"].frame.maxY
+        let height = app.frame.height, x = app.listCentreX, listTop = app.textFields["box-search"].frame.maxY
         // The list starts in the middle (M), so a fling either way has a long way to go. That jump is the setup, not a round: nothing is coasting.
         letterSpot(app, "M").tap()
         XCTAssertTrue(waitUntil(15) { isAtTop(app, "M", listTop: listTop).ok }, "the setup jump to M")
