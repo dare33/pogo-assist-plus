@@ -77,7 +77,8 @@ struct SpeciesListView: View {
                         .fixedSize(horizontal: false, vertical: true).padding(.horizontal, 6)
                         .accessibilityIdentifier("tags-note")
                 }
-                .padding(.horizontal, Theme.Space.screen)
+                // In the split the list covers My Pokémon's, whose cards sit `listGutter` in from the pane's edges: this one lines up with it.
+                .padding(.horizontal, pane == nil ? Theme.Space.screen : Theme.Space.listGutter)
                 .padding(.top, 6)
                 .padding(.bottom, 12)
             }

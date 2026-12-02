@@ -26,7 +26,7 @@ final class BoxSplitScreenTests: XCTestCase {
     }
 
     /// Searches for the species and opens it in place; waits for the best copies, which come once the box's advice is worked out.
-    private func open(_ app: XCUIApplication, _ name: String) {
+    private func open(_ app: XCUIApplication, _ name: String, waitsForBest: Bool = true) {
         let search = app.textFields["box-search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap(); search.typeText(name + "\n")
@@ -34,7 +34,7 @@ final class BoxSplitScreenTests: XCTestCase {
         XCTAssertTrue(row.waitForExistence(timeout: 20), "\(name) is in the box")
         row.tap()
         XCTAssertTrue(app.buttons["see-all"].waitForExistence(timeout: 10), "\(name) opened in place")
-        XCTAssertTrue(any(app, "species-best").waitForExistence(timeout: 180), "the advice did not arrive: no best copies")
+        if waitsForBest { XCTAssertTrue(any(app, "species-best").waitForExistence(timeout: 180), "the advice did not arrive: no best copies") }
     }
 
     private func ivRows(_ app: XCUIApplication) -> XCUIElementQuery { app.buttons.matching(identifier: "top-ivs-row") }
@@ -60,6 +60,18 @@ final class BoxSplitScreenTests: XCTestCase {
         // Closing the species on the left brings the placeholder back.
         speciesRow(app, "Moltres").tap()
         XCTAssertTrue(any(app, "box-split-placeholder").waitForExistence(timeout: 5))
+    }
+
+    func testAnOpenSpeciesWithNoBestCopiesAsksForACopy() throws {
+        let app = try launch()
+        open(app, "Applin", waitsForBest: false)   // the sample box's Applin has no Top or Good copy for any use
+        XCTAssertEqual(app.staticTexts["box-split-species"].label, "Applin")
+        XCTAssertEqual(any(app, "box-split-choose-copy").label, "Choose a copy on the left")
+        XCTAssertFalse(any(app, "box-split-placeholder").exists, "a species is open, so it is not the nothing-open state")
+        XCTAssertFalse(any(app, "species-best").exists)
+        speciesRow(app, "Applin").tap()
+        XCTAssertTrue(any(app, "box-split-placeholder").waitForExistence(timeout: 5), "with the species closed the placeholder is back")
+        XCTAssertFalse(any(app, "box-split-choose-copy").exists)
     }
 
     func testAChosenCopyShowsItsPageAndItsRowIsSelectedUntilClosed() throws {
@@ -123,6 +135,11 @@ final class BoxSplitScreenTests: XCTestCase {
         XCTAssertFalse(app.buttons["see-all"].exists)
         XCTAssertLessThan(rows.firstMatch.frame.maxX, any(app, "species-best").frame.minX + 1, "the copies are on the left, the best copies on the right")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "species-best").count, 1, "the best section is on the right only")
+
+        // The copies card sits in from the pane's edges as the species list's does (24 pt each side), so the list it covers and this one line up.
+        let pane = any(app, "species-best").frame.minX
+        XCTAssertEqual(rows.firstMatch.frame.minX, 24, accuracy: 1)
+        XCTAssertEqual(rows.firstMatch.frame.maxX, pane - 24, accuracy: 1)
 
         let row = rows.element(boundBy: 2)
         row.tap()
