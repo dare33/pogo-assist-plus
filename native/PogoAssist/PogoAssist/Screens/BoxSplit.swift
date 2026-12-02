@@ -25,7 +25,7 @@ enum BoxSplit {
     static let searchTop: CGFloat = 2
     /// The header's height before it has been measured (its minimum, `TabHeader`).
     static let headerFallback: CGFloat = 52
-    /// How far the fade reaches in from the trailing edge of a row that scrolls sideways.
+    /// How far the fade reaches in from the edge of a row that scrolls sideways.
     static let fadeWidth: CGFloat = 24
 }
 
@@ -126,6 +126,8 @@ struct BoxSplitPlaceholder: View {
 
 /// Search, edit and close as small round buttons on the page's name line (the rail and the header are the list's here). Search and edit do what the page's own buttons do.
 struct PagePaneButtons: View {
+    /// The Pokémon's name, for the Close button's label.
+    let name: String
     /// The game search for this copy, nil when it has none (the page then has no search button either).
     let search: String?
     let editDisabled: Bool
@@ -134,8 +136,6 @@ struct PagePaneButtons: View {
     let onClose: () -> Void
 
     var body: some View {
-    /// The Pokémon's name, for the Close button's label.
-    let name: String
         HStack(spacing: 0) {
             if let search {
                 circle("magnifyingglass", "Copy search", ink: Theme.orangeInk, identifier: "search-chip", action: onSearch).accessibilityValue(search)
@@ -170,25 +170,29 @@ extension View {
 
 // MARK: a row that scrolls sideways, faded at its ends
 
-/// Where a sideways row has more to scroll: its content ends beyond the width it is shown in.
+/// Where a sideways row has more to scroll: its content ends beyond the width it is shown in (after), or starts before the edge it is shown from (before).
 enum SideScroll {
     static func hasMore(contentMaxX: CGFloat, width: CGFloat) -> Bool { contentMaxX - width > 1 }
+    static func hasMoreBefore(contentMinX: CGFloat) -> Bool { contentMinX < -1 }
 }
 
 /// A horizontal scroll row for the split. It is cut at the width it is given (the list's content width, the page's), so a part-visible chip or tab is never sliced in the gap
-/// between the panes; while there is more to scroll its last 24 pt fade out instead. A mask, not a painted colour, so the fade is to the real background in light and dark.
+/// between the panes; while there is more to scroll past an edge, that edge's 24 pt fade out instead. A mask, not a painted colour, so the fade is to the real background in light and dark.
 /// With `fades` off it is a plain row, as everywhere else.
 struct FadingHScroll<Content: View>: View {
     let fades: Bool
     @ViewBuilder var content: Content
     @State private var contentMaxX: CGFloat = 0
+    @State private var contentMinX: CGFloat = 0
     @State private var width: CGFloat = 0
     private let space = "fading-hscroll"
 
     var body: some View {
         let scroll = ScrollView(.horizontal, showsIndicators: false) {
             content.background {
-                if fades { Color.clear.onGeometryChange(for: CGFloat.self) { $0.frame(in: .named(space)).maxX } action: { contentMaxX = $0 } }
+                if fades {
+                    Color.clear.onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { contentMaxX = $0.maxX; contentMinX = $0.minX }
+                }
             }
         }
         if fades {
@@ -198,6 +202,9 @@ struct FadingHScroll<Content: View>: View {
                 // The mask is taller than the row so what a row draws above and below (a chip's shadow) is not cut, only what falls past its two sides.
                 .mask {
                     HStack(spacing: 0) {
+                        if SideScroll.hasMoreBefore(contentMinX: contentMinX) {
+                            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: BoxSplit.fadeWidth)
+                        }
                         Rectangle()
                         if SideScroll.hasMore(contentMaxX: contentMaxX, width: width) {
                             LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: BoxSplit.fadeWidth)

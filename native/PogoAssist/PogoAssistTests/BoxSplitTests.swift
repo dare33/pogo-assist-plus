@@ -107,4 +107,10 @@ final class BoxSplitTests: XCTestCase {
         XCTAssertNil(BoxSplit.paneSpecies(copies: nil, opened: "Applin", shown: []), "another account, or the list not built yet")
         XCTAssertNil(BoxSplit.paneSpecies(copies: nil, opened: nil, shown: ["Abra"]))
     }
+
+    func testARowFadesAtItsStartOnlyOnceScrolledPastIt() {
+        XCTAssertFalse(SideScroll.hasMoreBefore(contentMinX: 0))
+        XCTAssertFalse(SideScroll.hasMoreBefore(contentMinX: -0.5))
+        XCTAssertTrue(SideScroll.hasMoreBefore(contentMinX: -40))
+    }
 }
