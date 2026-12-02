@@ -140,7 +140,7 @@ struct SpeciesListView: View {
             if rankingInfo { RankingExplainer(identifier: "species-scoring-explainer").transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.15), value: rankingInfo)
-        .padding(.horizontal, 6)
+        .padding(.horizontal, pane == nil ? 6 : 4)   // in the split as My Pokémon's own sort line, so the sort label and the switch keep one line
     }
 
     private var order: some View {
