@@ -156,7 +156,8 @@ final class SpeciesTopTests: XCTestCase {
         XCTAssertTrue(found, "some sample species has no Top or Good copy")
     }
 
-    /// Select mode leaves the cards on show but inert: a tap on one opens nothing.
+    /// Select mode leaves the cards on show but inert on a phone: a tap on one opens nothing. In the split the cards are in the right pane, which Select mode on the left does
+    /// not reach, so there a card still chooses its copy and the left list stays selecting.
     func testSelectModeLeavesTheCardsInert() throws {
         let app = launchPopulated()
         openSpecies(app, "Moltres")

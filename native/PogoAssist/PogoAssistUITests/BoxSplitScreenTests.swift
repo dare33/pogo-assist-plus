@@ -184,6 +184,7 @@ final class BoxSplitScreenTests: XCTestCase {
     func testSeeAllOpensOnTheLeftAndAChoiceThereWorks() throws {
         let app = try launch()
         open(app, "Moltres")
+        let speciesCard = app.buttons.matching(identifier: "species-row").firstMatch.frame   // the list's card, before the copies cover it
         app.buttons["see-all"].tap()
         let back = app.buttons["box-split-copies-back"]
         XCTAssertTrue(back.waitForExistence(timeout: 10), "the copies list has Back at the top of the left pane")
@@ -194,10 +195,10 @@ final class BoxSplitScreenTests: XCTestCase {
         XCTAssertLessThan(rows.firstMatch.frame.maxX, any(app, "species-best").frame.minX + 1, "the copies are on the left, the best copies on the right")
         XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "species-best").count, 1, "the best section is on the right only")
 
-        // The copies card sits in from the pane's edges as the species list's does (24 pt each side), so the list it covers and this one line up.
-        let pane = any(app, "species-best").frame.minX
-        XCTAssertEqual(rows.firstMatch.frame.minX, 24, accuracy: 1)
-        XCTAssertEqual(rows.firstMatch.frame.maxX, pane - 24, accuracy: 1)
+        // The copies card sits in from the pane's edges as the species list's does (the same insets), so the list it covers and this one line up.
+        XCTAssertEqual(rows.firstMatch.frame.minX, speciesCard.minX, accuracy: 1)
+        XCTAssertEqual(rows.firstMatch.frame.maxX, speciesCard.maxX, accuracy: 1)
+        XCTAssertEqual(any(app, "species-order").frame.midY, any(app, "species-scoring").frame.midY, accuracy: 8, "the sort label and the ranking switch share a line, as on the list it covers")
 
         let row = rows.element(boundBy: 2)
         row.tap()

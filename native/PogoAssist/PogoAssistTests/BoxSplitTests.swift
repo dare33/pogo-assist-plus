@@ -84,7 +84,8 @@ final class BoxSplitTests: XCTestCase {
     }
 
     func testALateDeleteLeavesACopyChosenAfterwards() {
-        // Copy a is deleted while b is already the chosen one: the box change leaves b alone (the page no longer closes itself on a delete).
+        // Copy a is deleted while b is already the chosen one: the box change (`reconcile`) leaves b alone. This pins that rule; that the page itself no longer calls Close on a
+        // delete is in `PokemonDetailView`'s confirmation closure and is not pinned by a test.
         var s = BoxSplitState()
         s.choose(CopyRoute(id: "b", league: nil))
         s.reconcile(applies: true, exists: { $0 != "a" })
@@ -104,7 +105,7 @@ final class BoxSplitTests: XCTestCase {
         XCTAssertEqual(BoxSplit.paneSpecies(copies: route, opened: nil, shown: []), "Moltres", "the copies list is showing it")
         XCTAssertEqual(BoxSplit.paneSpecies(copies: nil, opened: "Applin", shown: ["Applin", "Abra"]), "Applin")
         XCTAssertNil(BoxSplit.paneSpecies(copies: nil, opened: "Applin", shown: ["Abra"]), "a search or chip hides it, or its last copy is gone")
-        XCTAssertNil(BoxSplit.paneSpecies(copies: nil, opened: "Applin", shown: []), "another account, or the list not built yet")
+        XCTAssertNil(BoxSplit.paneSpecies(copies: nil, opened: "Applin", shown: []), "the list is not built yet")
         XCTAssertNil(BoxSplit.paneSpecies(copies: nil, opened: nil, shown: ["Abra"]))
     }
 
