@@ -13,6 +13,14 @@ enum BoxSplit {
 
     /// The spare width the page pane keeps on its trailing side, where the tab screens keep their own margin.
     static let trailingMargin = Theme.Space.screen
+    /// The species the page pane names before a copy is chosen: the one whose copies cover the list, else the one opened in place, but only while that species is in the list as
+    /// it is shown now (a search or chip that hides it, another account, or its last copy deleted, leaves the pane with nothing open). `shown` is the titles in the list.
+    static func paneSpecies(copies: SpeciesRoute?, opened: String?, shown: Set<String>) -> String? {
+        if let copies { return copies.title }
+        guard let opened, shown.contains(opened) else { return nil }
+        return opened
+    }
+
     /// The list's search field sits this far under the header; the page pane's first card starts at the same line.
     static let searchTop: CGFloat = 2
     /// The header's height before it has been measured (its minimum, `TabHeader`).

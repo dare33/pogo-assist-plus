@@ -159,7 +159,7 @@ struct BoxView: View {
     private var pane: BoxPane {
         BoxPane(chosen: split.chosenId,
                 choose: { searching = false; split.choose($0) },   // choosing from a result ends the typing, as opening a species does
-                openCopies: { split.openCopies($0) },
+                openCopies: { searching = false; split.openCopies($0) },   // the list goes under the copies: its keyboard goes too, as a push's onDisappear would
                 closeCopies: { split.closeCopies() })
     }
 
@@ -191,19 +191,21 @@ struct BoxView: View {
             // One page per choice: its tab, league tile and open details start afresh for each copy.
             PokemonDetailView(id: route.id, initialLeague: route.league, onClose: { split.close() }).id(route)
         } else {
-            let title = split.copies?.title ?? openTitle
+            let title = BoxSplit.paneSpecies(copies: split.copies, opened: openTitle, shown: sectionsCurrent ? Set(sections.lazy.flatMap(\.rows).map(\.title)) : [])
             BoxSplitBest(title: title, cards: title.map { BestCard.cards(title: $0, insight: insight, index: index, pogoAssist: pogoAssist) } ?? [])
         }
     }
 
     // MARK: header
 
-    /// The list is covered by a species' copies in the split, so its header is not on show. A button covered that way is invisible but, like a menu in a hidden stack, stays
-    /// reachable by accessibility, so it is left out. On the Duo they are in the rail (`RailControls`), which keeps them: there they are never drawn here.
-    private var headerCovered: Bool { split.copies != nil && !railActive }
+    /// The list is covered by a species' copies in the split, so its header is not on show. A menu or button covered that way is invisible but, like a menu in a hidden stack,
+    /// stays reachable by accessibility, so it is left out: the account menu and the sort menu on every wide device, Export and More too except on the Duo, where they are in the
+    /// rail (`RailControls`), which keeps them and never draws them here.
+    private var covered: Bool { split.copies != nil }
+    private var headerCovered: Bool { covered && !railActive }
 
     private var header: some View {
-        TabHeader(title: "My Pokémon", showsAccount: active && !headerCovered) {
+        TabHeader(title: "My Pokémon", showsAccount: active && !covered) {
             if !model.entries.isEmpty && !headerCovered {
                 IconButton(systemImage: "square.and.arrow.up", kind: .floating, label: "Export") { choosingExport = true }
                     .exportChoice(isPresented: $choosingExport) { format in Task { await model.export(format) } }
@@ -475,7 +477,12 @@ struct BoxView: View {
         .padding(.horizontal, 4)
     }
 
-    private var sortMenu: some View {
+    /// Left out while covered (`covered`): a menu there would stay reachable by accessibility.
+    @ViewBuilder private var sortMenu: some View {
+        if covered { Color.clear.frame(width: 1, height: 44) } else { sortMenuControl }
+    }
+
+    private var sortMenuControl: some View {
         Menu {
             Picker("Sort", selection: $sort) {
                 Text("Name").tag(BoxIndex.Sort.name)

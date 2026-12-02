@@ -98,4 +98,13 @@ final class BoxSplitTests: XCTestCase {
         XCTAssertEqual(SpeciesListView.surviving(["a"], members: ["b"]), [])
         XCTAssertEqual(SpeciesListView.surviving([], members: ["b"]), [])
     }
+
+    func testThePaneNamesOnlyASpeciesThatIsInTheList() {
+        let route = SpeciesRoute(title: "Moltres", query: .none, chip: .all)
+        XCTAssertEqual(BoxSplit.paneSpecies(copies: route, opened: nil, shown: []), "Moltres", "the copies list is showing it")
+        XCTAssertEqual(BoxSplit.paneSpecies(copies: nil, opened: "Applin", shown: ["Applin", "Abra"]), "Applin")
+        XCTAssertNil(BoxSplit.paneSpecies(copies: nil, opened: "Applin", shown: ["Abra"]), "a search or chip hides it, or its last copy is gone")
+        XCTAssertNil(BoxSplit.paneSpecies(copies: nil, opened: "Applin", shown: []), "another account, or the list not built yet")
+        XCTAssertNil(BoxSplit.paneSpecies(copies: nil, opened: nil, shown: ["Abra"]))
+    }
 }
