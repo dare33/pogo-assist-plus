@@ -134,7 +134,7 @@ struct SpeciesListView: View {
             // else stacked. The label never shrinks or truncates.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { order; Spacer(minLength: 4); RankingSwitch(infoOpen: $rankingInfo, identifier: "species-scoring") }
-                HStack(spacing: 8) { order; Spacer(minLength: 4); RankingSwitch(infoOpen: $rankingInfo, identifier: "species-scoring", showsCaption: false) }
+                HStack(spacing: pane == nil ? 8 : 0) { order; Spacer(minLength: 4); RankingSwitch(infoOpen: $rankingInfo, identifier: "species-scoring", showsCaption: false) }
                 VStack(alignment: .leading, spacing: 0) { order; RankingSwitch(infoOpen: $rankingInfo, identifier: "species-scoring") }
             }
             if rankingInfo { RankingExplainer(identifier: "species-scoring-explainer").transition(.opacity) }
