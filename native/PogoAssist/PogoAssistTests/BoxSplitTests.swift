@@ -1,0 +1,85 @@
+import XCTest
+import SwiftUI
+import PogoBox
+@testable import PogoAssist
+
+final class BoxSplitTests: XCTestCase {
+    func testTheListPaneIs380OnTheDuoAndGrowsToACap() {
+        XCTAssertEqual(BoxSplit.listWidth(container: 867), 380)   // the opened Duo held wide
+        XCTAssertEqual(BoxSplit.listWidth(container: 800), 380)
+        XCTAssertEqual(BoxSplit.listWidth(container: 834), 380)   // iPad 11-inch portrait
+        XCTAssertEqual(BoxSplit.listWidth(container: 960), 384)
+        XCTAssertEqual(BoxSplit.listWidth(container: 1040), 416)  // the widest the tabs get (`WideLayout.columnMax`)
+        XCTAssertEqual(BoxSplit.listWidth(container: 1366), 420)  // a 13-inch iPad in landscape, if the column were lifted: capped
+        XCTAssertLessThanOrEqual(BoxSplit.listWidth(container: 5000), BoxSplit.listMax)
+    }
+
+    func testThePagePaneKeepsRoomForSixTabsOnTheDuo() {
+        // The page pane is the rest of the width less the trailing margin: about 470 pt on the Duo, where the six tabs need about 450.
+        let pane = 867 - BoxSplit.listWidth(container: 867) - BoxSplit.trailingMargin
+        XCTAssertGreaterThanOrEqual(pane, 470)
+    }
+
+    func testTheSplitAppliesOnlyWhereTheTabsLayOutWide() {
+        // `BoxView` splits on `\.wideLayout`, which the root sets from `WideLayout.lays`.
+        XCTAssertTrue(WideLayout.lays(wide: WideLayout.isWide(867), typeSize: .large))
+        XCTAssertFalse(WideLayout.lays(wide: WideLayout.isWide(669), typeSize: .large))   // the Duo open, turned tall
+        XCTAssertFalse(WideLayout.lays(wide: WideLayout.isWide(382), typeSize: .large))   // folded
+        XCTAssertFalse(WideLayout.lays(wide: WideLayout.isWide(867), typeSize: .accessibility1))
+    }
+
+    private let exists: (String) -> Bool = { ["a", "b"].contains($0) }
+
+    func testChoosingAndClosing() {
+        var s = BoxSplitState()
+        s.choose(CopyRoute(id: "a", league: "gl"))
+        XCTAssertEqual(s.chosenId, "a")
+        s.choose(CopyRoute(id: "b", league: nil))
+        XCTAssertEqual(s.chosenId, "b", "another copy swaps the page")
+        s.close()
+        XCTAssertNil(s.chosen)
+    }
+
+    func testClosingTheCopiesListKeepsTheChoice() {
+        var s = BoxSplitState()
+        let route = SpeciesRoute(title: "Moltres", query: .none, chip: .all)
+        s.openCopies(route)
+        s.choose(CopyRoute(id: "a", league: nil))
+        s.closeCopies()
+        XCTAssertNil(s.copies)
+        XCTAssertEqual(s.chosenId, "a")
+    }
+
+    func testAChoiceGoesWhenItsPokemonIsGone() {
+        var s = BoxSplitState()
+        s.choose(CopyRoute(id: "a", league: nil))
+        s.reconcile(applies: true, exists: exists)
+        XCTAssertEqual(s.chosenId, "a", "a copy that is still in the box stays")
+        s.reconcile(applies: true, exists: { _ in false })
+        XCTAssertNil(s.chosen, "deleted, or not in the box after a scan or an import")
+    }
+
+    func testTheChoiceAndTheCopiesListGoWhenTheLayoutStopsBeingWide() {
+        var s = BoxSplitState()
+        s.openCopies(SpeciesRoute(title: "Moltres", query: .none, chip: .all))
+        s.choose(CopyRoute(id: "a", league: nil))
+        s.reconcile(applies: false, exists: exists)
+        XCTAssertEqual(s, BoxSplitState())
+    }
+
+    func testAnotherAccountStartsEmpty() {
+        var s = BoxSplitState()
+        s.openCopies(SpeciesRoute(title: "Moltres", query: .none, chip: .all))
+        s.choose(CopyRoute(id: "a", league: nil))
+        s.accountChanged()
+        XCTAssertEqual(s, BoxSplitState())
+    }
+
+    func testARowFadesOnlyWhileThereIsMoreToScroll() {
+        XCTAssertFalse(SideScroll.hasMore(contentMaxX: 300, width: 332))
+        XCTAssertFalse(SideScroll.hasMore(contentMaxX: 332, width: 332))
+        XCTAssertFalse(SideScroll.hasMore(contentMaxX: 332.5, width: 332), "a rounding sliver is not more")
+        XCTAssertTrue(SideScroll.hasMore(contentMaxX: 560, width: 332))
+        XCTAssertTrue(SideScroll.hasMore(contentMaxX: 400, width: 332), "still more when scrolled part way")
+    }
+}

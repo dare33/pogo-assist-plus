@@ -12,6 +12,8 @@ struct SpeciesListView: View {
     @Environment(\.railActive) private var railActive
     @Environment(\.showToast) private var showToast
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// In the split this list fills the left pane: Back is drawn in its header, a tap chooses the copy for the page pane, and the page's "your best" cards are in that pane.
+    @Environment(\.boxPane) private var pane
     @State private var selecting = false
     @State private var choosingExport = false
     @State private var picked = Set<String>()
@@ -67,7 +69,7 @@ struct SpeciesListView: View {
                 VStack(alignment: .leading, spacing: Theme.Space.panelGap) {
                     // Over the whole species, whatever the search or the chip: the places never shift as the list is filtered or re-sorted.
                     let best = BestCard.cards(title: route.title, insight: insight, index: index, pogoAssist: pogoAssist)
-                    if !best.isEmpty { SpeciesBestSection(cards: best, inert: selecting) }
+                    if !best.isEmpty, pane == nil { SpeciesBestSection(cards: best, inert: selecting) }
                     sortLine
                     rows(ms)
                     Text("A number marks a copy\u{2019}s place, 1 to 3, among your copies of this Pok\u{00e9}mon for a league, raid, gym, Rocket or Max use. Only Top and Good copies get one, under the scoring chosen above.")
@@ -86,9 +88,9 @@ struct SpeciesListView: View {
             if selecting, !picked.isEmpty { selectBar(ms) }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .hidesTabBar()
+        .hidesTabBar(pane == nil)   // in the split the floating bar stays: this is not a pushed screen
         .confirmDelete($deleting)
-        .onChange(of: ms.isEmpty) { _, empty in if empty { dismiss() } }
+        .onChange(of: ms.isEmpty) { _, empty in if empty { if let pane { pane.closeCopies() } else { dismiss() } } }
     }
 
     // MARK: header
@@ -102,10 +104,15 @@ struct SpeciesListView: View {
                 HeaderTextButton(title: picked.count == count ? "None" : "All \(count.formatted())") { picked = picked.count == count ? [] : Set(ids) }
             } else {
                 // On the Duo (`RailControls`) Back is drawn in the rail; the title and Select stay here, the title pulled back over the gap the Back circle's spacing would leave.
-                RailControls { IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() } }
+                if let pane {
+                    // The rail keeps the list's buttons here (share, more), so Back is in the pane's own header.
+                    IconButton(systemImage: "chevron.left", kind: .floating, label: "Back", identifier: "box-split-copies-back") { pane.closeCopies() }
+                } else {
+                    RailControls { IconButton(systemImage: "chevron.left", kind: .floating, label: "Back") { dismiss() } }
+                }
                 Text(title).font(.figtree(15, .bold, relativeTo: .subheadline)).foregroundStyle(Theme.ink)
                     .lineLimit(2).multilineTextAlignment(.center).frame(maxWidth: .infinity)
-                    .padding(.leading, railActive ? -8 : 0)
+                    .padding(.leading, railActive && pane == nil ? -8 : 0)
                     .accessibilityAddTraits(.isHeader)
                 HeaderTextButton(title: "Select") { selecting = true }
             }
@@ -198,7 +205,8 @@ struct SpeciesListView: View {
                         Button { toggle(it.id) } label: { row(it, last: n == ms.count - 1) }.buttonStyle(PressStyle())
                             .accessibilityAddTraits(picked.contains(it.id) ? .isSelected : [])
                     } else {
-                        NavigationLink(value: it.id) { row(it, last: n == ms.count - 1) }.buttonStyle(PressStyle())
+                        copyLink(it.id) { row(it, last: n == ms.count - 1) }.buttonStyle(PressStyle())
+                            .chosenCopy(pane?.chosen == it.id, accent: accent, radius: 0)
                             .contextMenu { Button(role: .destructive) { deleting = DeleteTarget(id: it.id, title: it.title, cp: it.cp) } label: { Label("Delete from box", systemImage: "trash") } }
                     }
                 }
@@ -208,6 +216,11 @@ struct SpeciesListView: View {
         .background(Theme.surface, in: shape)
         .clipShape(shape)
         .panelShadow()
+    }
+
+    /// A row's tap: the copy's page pushed, or in the split the copy chosen for the page pane.
+    @ViewBuilder private func copyLink<L: View>(_ id: String, @ViewBuilder label: () -> L) -> some View {
+        if let pane { Button(action: { pane.choose(CopyRoute(id: id, league: nil)) }, label: label) } else { NavigationLink(value: id, label: label) }
     }
 
     private func toggle(_ id: String) { if picked.contains(id) { picked.remove(id) } else { picked.insert(id) } }
@@ -264,7 +277,7 @@ struct SpeciesListView: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 10)
         .frame(minHeight: 56)
-        .background(on ? accent.tint : .clear)
+        .background(on || pane?.chosen == it.id ? accent.tint : .clear)
         .contentShape(Rectangle())
         .overlay(alignment: .bottom) { if !last { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, selecting ? 54 : 16) } }
     }

@@ -11,6 +11,8 @@ struct PokemonDetailsCard: View {
     @Binding var advancedOpen: Bool
     /// Takes the edit as a function of the row as it is when the edit is applied, so two quick edits (each replacing the whole details) both persist.
     let apply: (@escaping (ScanRow) -> BoxMerge.Edit) -> Void
+    /// The page's search, edit and close buttons, on the name line, when the page is the right pane of the split (where the rail and the header belong to the list).
+    var buttons: PagePaneButtons? = nil
     @Environment(\.accent) private var accent
 
     private var row: ScanRow { entry.row }
@@ -56,10 +58,21 @@ struct PokemonDetailsCard: View {
             .fixedSize()
     }
 
-    private var top: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) { nameLine; Spacer(minLength: 8); cpFigure }
-            VStack(alignment: .leading, spacing: 4) { nameLine; cpFigure }
+    @ViewBuilder private var top: some View {
+        if let buttons {
+            // The buttons sit on the name line, centred on the name's first line; CP drops under the name when the name, the three buttons and CP do not fit one line.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { nameLine; Spacer(minLength: 4); buttons.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] }; cpFigure }
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) { nameLine; Spacer(minLength: 4); buttons.alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] } }
+                    cpFigure
+                }
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) { nameLine; Spacer(minLength: 8); cpFigure }
+                VStack(alignment: .leading, spacing: 4) { nameLine; cpFigure }
+            }
         }
     }
 

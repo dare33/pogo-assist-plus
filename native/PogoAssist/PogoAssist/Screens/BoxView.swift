@@ -16,6 +16,12 @@ struct BoxView: View {
     @Environment(\.showToast) private var showToast
     @Environment(\.accent) private var accent
     @StateObject private var store = BoxIndexStore()
+    /// The tab lays out wide (`WideLayout.lays`): the list and the Pokémon page go side by side (`BoxSplit`).
+    @Environment(\.wideLayout) private var wideLayout
+    /// What the split shows (the chosen copy, the species whose copies fill the left pane); idle and ignored while the tab is not wide.
+    @State private var split = BoxSplitState()
+    /// The header's measured height, so the page pane's first card starts level with the list's search field under it.
+    @State private var headerHeight = BoxSplit.headerFallback
     /// False while another tab is showing: a menu in a hidden stack stays reachable by accessibility, so the header's menus wait until this tab is shown.
     var active = true
 
@@ -72,7 +78,8 @@ struct BoxView: View {
 
     private struct SectionKey: Equatable { var query: String; var chip: BoxIndex.Chip; var sort: BoxIndex.Sort; var version: Int; var insightVersion: Int; var pogoAssist: Bool }
 
-    var body: some View {
+    /// The tab as a phone shows it: the header, then the box or the state that stands in for it.
+    private var column: some View {
         VStack(spacing: 0) {
             header
             Group {
@@ -82,6 +89,12 @@ struct BoxView: View {
                 else if !sectionsCurrent { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
                 else { list }
             }
+        }
+    }
+
+    var body: some View {
+        Group {
+            if wideLayout { splitLayout } else { column }
         }
         .background(Theme.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -123,6 +136,10 @@ struct BoxView: View {
         }
         .task(id: insightKey) { buildsByEntry = readyAdvice.map { Dictionary(grouping: $0.builds, by: \.entryId) } ?? [:] }
         .task(id: SectionKey(query: query, chip: chip, sort: sort, version: store.version, insightVersion: store.insightVersion, pogoAssist: pogoAssist)) { await recompute() }
+        // The choice does not outlive its box: another account, a Pokémon deleted or gone after a scan or an import, or a layout that is no longer wide.
+        .onChange(of: wideLayout) { _, _ in reconcileSplit() }
+        .onChange(of: model.snapshot?.seq) { _, _ in reconcileSplit() }
+        .onChange(of: model.account) { _, _ in split.accountChanged() }
         .onChange(of: store.version) { _, _ in
             // A chip whose Pokémon are all gone (the last check cleared, say) would show an empty list with no way to know why.
             if (chip == .toCheck && index.toCheckCount == 0) || (chip == .fixed && index.fixedCount == 0) { chip = .all }
@@ -132,6 +149,50 @@ struct BoxView: View {
             if let benchText { Text(benchText).font(.system(size: 8)).padding(4).background(.thinMaterial).accessibilityIdentifier("bench-result").accessibilityLabel(benchText).allowsHitTesting(false) }
         }
         #endif
+    }
+
+    // MARK: the split
+
+    private func reconcileSplit() { split.reconcile(applies: wideLayout, exists: { model.entry($0) != nil }) }
+
+    private var pane: BoxPane {
+        BoxPane(chosen: split.chosenId,
+                choose: { searching = false; split.choose($0) },   // choosing from a result ends the typing, as opening a species does
+                openCopies: { split.openCopies($0) },
+                closeCopies: { split.closeCopies() })
+    }
+
+    /// The list in a pane of its own (it keeps its width, so it lays out as on a phone), the Pokémon page in the rest. Both panes are given the phone layout: the wide
+    /// rearrangements are for full-width screens. A screen pushed from either pane still goes over both, as the stack pushes it.
+    private var splitLayout: some View {
+        GeometryReader { g in
+            HStack(spacing: 0) {
+                // "See all" puts a species' copies over the list; the list stays underneath, so Back returns to its scroll position and its open species.
+                ZStack {
+                    column
+                        .opacity(split.copies == nil ? 1 : 0)
+                        .allowsHitTesting(split.copies == nil)
+                        .accessibilityHidden(split.copies != nil)
+                    if let route = split.copies { SpeciesListView(route: route, store: store) }
+                }
+                .frame(width: BoxSplit.listWidth(container: g.size.width))
+                pagePane
+                    .padding(.top, headerHeight + BoxSplit.searchTop)
+                    .padding(.trailing, BoxSplit.trailingMargin)
+            }
+        }
+        .environment(\.wideLayout, false)
+        .environment(\.boxPane, pane)
+    }
+
+    @ViewBuilder private var pagePane: some View {
+        if let route = split.chosen, model.entry(route.id) != nil {
+            // One page per choice: its tab, league tile and open details start afresh for each copy.
+            PokemonDetailView(id: route.id, initialLeague: route.league, onClose: { split.close() }).id(route)
+        } else {
+            let title = split.copies?.title ?? openTitle
+            BoxSplitBest(title: title, cards: title.map { BestCard.cards(title: $0, insight: insight, index: index, pogoAssist: pogoAssist) } ?? [])
+        }
     }
 
     // MARK: header
@@ -144,6 +205,7 @@ struct BoxView: View {
             }
             if active { MoreButton() }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { if headerHeight != $0 { headerHeight = $0 } }
     }
 
     // MARK: states
@@ -319,7 +381,8 @@ struct BoxView: View {
     /// corrections. "To check" moved to the badge in the count line. There is no "Not seen" chip: the saved box does not record which entries a Full scan saw but could
     /// not read ("On screen but not read", "Stationed"), so an old last-seen date cannot say "not seen".
     private var chips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+        // In the split the row is cut at the list's content width, with a fade, so a chip is never sliced in the gap between the panes.
+        FadingHScroll(fades: wideLayout) {
             HStack(spacing: 6) {
                 filterChip("All", .all)
                 ForEach(BoxInsight.Activity.allCases, id: \.self) { filterChip($0.title, .activity($0)) }
@@ -397,6 +460,8 @@ struct BoxView: View {
         VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 8) { sortMenu; Spacer(minLength: 8); RankingSwitch(infoOpen: $rankingInfo, identifier: "list-scoring") }
+                // The list pane is about 380 pt: the sort and the switch share a line if the switch drops "RANKING", as the species list does. Elsewhere the next step is the stack.
+                if wideLayout { HStack(spacing: 8) { sortMenu; Spacer(minLength: 8); RankingSwitch(infoOpen: $rankingInfo, identifier: "list-scoring", showsCaption: false) } }
                 VStack(alignment: .leading, spacing: 0) { sortMenu; RankingSwitch(infoOpen: $rankingInfo, identifier: "list-scoring") }
             }
             if rankingInfo { RankingExplainer(identifier: "list-scoring-explainer").id("ranking-explainer").transition(.opacity) }

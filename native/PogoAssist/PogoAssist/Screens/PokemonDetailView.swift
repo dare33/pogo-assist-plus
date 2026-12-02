@@ -10,6 +10,9 @@ struct PokemonDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accent) private var accent
     let id: String
+    /// Set when the page is the right pane of My Pokémon's split: what the Close button does. Then the page has no header (the rail and the header belong to the list), the
+    /// name line carries search, edit and close, it fills the pane's width, and it is not a pushed screen (it leaves the tab bar alone and Delete clears the choice).
+    var onClose: (() -> Void)?
     @State private var tab: PokemonActivities.Tab
     /// The league tile chosen on the PvP tab (a league key). Per screen, not stored.
     @State private var league: String
@@ -31,8 +34,9 @@ struct PokemonDetailView: View {
     @State private var adviceGen = 0
 
     /// `initialLeague` (a league key) opens the page on the PvP tab with that league's tile chosen (a tap on a TOP PVP copy, rule 6); otherwise it opens on Summary (rule 19).
-    init(id: String, initialLeague: String? = nil) {
+    init(id: String, initialLeague: String? = nil, onClose: (() -> Void)? = nil) {
         self.id = id
+        self.onClose = onClose
         let league = initialLeague ?? Self.testLeague
         _tab = State(initialValue: league == nil ? .summary : .pvp)
         _league = State(initialValue: league ?? "gl")
@@ -57,24 +61,27 @@ struct PokemonDetailView: View {
 
     private var pogoAssist: Bool { rankingRaw == Ranking.pogoAssist.rawValue }
 
+    private var inPane: Bool { onClose != nil }
+
     var body: some View {
         VStack(spacing: 0) {
-            header
+            if !inPane { header }
             if let e = model.entry(id) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Theme.Space.panelGap) {
                         if !e.row.checkFlags.isEmpty { checkPanel(e) }
-                        PokemonDetailsCard(entry: shown(e), mega: megaShown(e), advancedOpen: $advancedOpen, apply: apply)
+                        PokemonDetailsCard(entry: shown(e), mega: megaShown(e), advancedOpen: $advancedOpen, apply: apply, buttons: paneButtons(e))
                         if e.shownMegaForm != nil { formSwitch(on: megaShown(e) != nil).frame(maxWidth: .infinity, alignment: .leading) }
                         if megaShown(e) != nil { megaSearchNote }
-                        ActivityTabBar(selection: $tab)
+                        ActivityTabBar(selection: $tab, compact: inPane)
                         tabContent(e)
                         factsPanel(e, mega: megaShown(e))
                         notesPanel(e, mega: megaShown(e))
                         deleteButton(e)
                     }
-                    .padding(.horizontal, Theme.Space.screen)
-                    .padding(.top, 6)
+                    // In the split the pane's own edges are the page's margins, and its top is the line the list's search field sits on.
+                    .padding(.horizontal, inPane ? 0 : Theme.Space.screen)
+                    .padding(.top, inPane ? 0 : 6)
                     .padding(.bottom, 24)
                 }
                 .sheet(isPresented: $fixing) { FixValueView(entry: e).environmentObject(model).environment(\.wideLayout, false) }
@@ -85,8 +92,8 @@ struct PokemonDetailView: View {
         }
         .background(Theme.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .hidesTabBar()
-        .confirmDelete($deleting) { dismiss() }
+        .hidesTabBar(!inPane)
+        .confirmDelete($deleting) { if let onClose { onClose() } else { dismiss() } }
         .onChange(of: model.advice) { _, new in adviceGen += 1; if case .ready = new { PageTimings.advice("whole box") } }
         .onChange(of: model.familyStamp) { _, _ in adviceGen += 1 }
         .onChange(of: markKey) { _, _ in PageTimings.drawn() }
@@ -118,6 +125,15 @@ struct PokemonDetailView: View {
             // The circles hold a glyph that would outgrow them at the accessibility sizes.
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
+    }
+
+    /// The split's name-line buttons: the same search and edit as `pageButtons`, and Close.
+    private func paneButtons(_ e: BoxEntry) -> PagePaneButtons? {
+        guard let onClose else { return nil }
+        let search = GameSearch.text([GameSearch.part(row: e.row)])
+        return PagePaneButtons(search: search, editDisabled: megaShown(e) != nil,
+                               onSearch: { if let search { UIPasteboard.general.string = search; showToast("Copied") } },
+                               onEdit: { fixing = true }, onClose: onClose)
     }
 
     private var backButton: some View {
