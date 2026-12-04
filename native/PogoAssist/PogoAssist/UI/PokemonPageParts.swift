@@ -72,18 +72,21 @@ struct ActivityGlyph: View {
 /// with a 2 pt ring when on. The row scrolls sideways and brings the chosen tab into view.
 struct ActivityTabBar: View {
     @Binding var selection: PokemonActivities.Tab
+    /// The page is the right pane of the split: tighter pills so all six fit the pane's width, and the row is cut at the pane's content width (fading out there if it still
+    /// scrolls) instead of sliding to the screen's edge, which here is the middle of the screen.
+    var compact = false
     @Environment(\.accent) private var accent
 
     var body: some View {
         ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
+            FadingHScroll(fades: compact) {
+                HStack(spacing: compact ? 4 : 6) {
                     ForEach(PokemonActivities.Tab.allCases, id: \.self) { pill($0).id($0) }
                 }
-                .padding(.horizontal, Theme.Space.screen).padding(.vertical, 3)
+                .padding(.horizontal, compact ? 0 : Theme.Space.screen).padding(.vertical, 3)
             }
             // The row is as wide as the screen: the page's own margin is taken back so the pills slide to the edge.
-            .padding(.horizontal, -Theme.Space.screen)
+            .padding(.horizontal, compact ? 0 : -Theme.Space.screen)
             .onChange(of: selection) { _, new in withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo(new, anchor: .center) } }
             .onAppear { proxy.scrollTo(selection, anchor: .center) }
         }
@@ -97,11 +100,11 @@ struct ActivityTabBar: View {
         let ink = tab.content.ink(accent), tint = tab.content.tint(accent)
         let shape = Capsule()
         return Button { selection = tab } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: compact ? 4 : 6) {
                 ActivityGlyph(tab: tab, size: 15, ink: ink)
                 Text(tab.title).font(.figtree(13, .bold, relativeTo: .footnote)).foregroundStyle(ink).lineLimit(1).fixedSize()
             }
-            .padding(.leading, 10).padding(.trailing, 13)
+            .padding(.leading, compact ? 7 : 10).padding(.trailing, compact ? 8 : 13)
             .frame(minHeight: 38)
             .background(on ? tint : Theme.surface, in: shape)
             .overlay { if on { shape.strokeBorder(ink, lineWidth: 2) } }

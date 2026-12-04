@@ -46,6 +46,8 @@ struct OpenSpeciesView: View {
     let buildsByEntry: [String: [BoxAdvice.Build]]
     @Environment(\.accent) private var accent
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// In the split a tap chooses the copy for the page pane (and "See all" opens the copies in the left pane) instead of pushing.
+    @Environment(\.boxPane) private var pane
 
     var body: some View {
         let byId = Dictionary(copies.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -109,7 +111,8 @@ struct OpenSpeciesView: View {
         return copyRow(it, route: CopyRoute(id: it.id, league: nil), sub: tag == nil ? nil : sub, spokenSub: tag?.text, identifier: "top-ivs-row")
     }
 
-    /// CP, the IVs with their graded %, the sub line and the copy's own build mark, on `surface2` (radius 14). A tap opens the copy's page.
+    /// CP, the IVs with their graded %, the sub line and the copy's own build mark, on `surface2` (radius 14). A tap opens the copy's page; in the split it chooses the copy,
+    /// and the chosen copy's row is drawn selected.
     private func copyRow<Sub: View>(_ it: BoxIndex.Item, route: CopyRoute, sub: Sub?, spokenSub: String?, identifier: String) -> some View {
         let builds = buildsByEntry[it.id] ?? []
         let mark = MyPokemon.copyMark(builds: builds)
@@ -118,7 +121,8 @@ struct OpenSpeciesView: View {
         spoken += ", " + (it.ivs.map { "IVs \($0), \(it.pct ?? 0) percent" } ?? "IVs not read")
         if let spokenSub { spoken += ". " + spokenSub }
         if let words = BuildMarkWords.copy(builds) { spoken += ". " + words }
-        return NavigationLink(value: route) {
+        let chosen = pane?.chosen == it.id
+        return copyLink(route) {
             let info = VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 6) {
                     if let ivs = it.ivs {
@@ -146,20 +150,29 @@ struct OpenSpeciesView: View {
             }
             .padding(8)
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(chosen ? accent.tint : Theme.surface2, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(spoken)
         .accessibilityAddTraits(.isButton)
+        .chosenCopy(chosen, accent: accent, radius: 14)
         .accessibilityIdentifier(identifier)
+    }
+
+    @ViewBuilder private func copyLink<L: View>(_ route: CopyRoute, @ViewBuilder label: () -> L) -> some View {
+        if let pane { Button(action: { pane.choose(route) }, label: label) } else { NavigationLink(value: route, label: label) }
     }
 
     // MARK: see all
 
+    @ViewBuilder private func seeAllLink<L: View>(@ViewBuilder label: () -> L) -> some View {
+        if let pane { Button(action: { pane.openCopies(route) }, label: label) } else { NavigationLink(value: route, label: label) }
+    }
+
     private var seeAll: some View {
-        NavigationLink(value: route) {
+        seeAllLink {
             HStack(spacing: 4) {
                 Text("See all \(copies.count.formatted()) \(copies.count == 1 ? "copy" : "copies")").font(.figtree(14, .bold, relativeTo: .subheadline))
                 Image(systemName: "chevron.right").font(.figtree(12, .heavy)).accessibilityHidden(true)

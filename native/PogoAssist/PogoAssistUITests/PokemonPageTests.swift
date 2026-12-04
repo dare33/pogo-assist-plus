@@ -50,8 +50,8 @@ final class PokemonPageTests: XCTestCase {
     }
 
     private func closeCopy(_ app: XCUIApplication) {
-        app.buttons["Back"].tap()
-        app.buttons["Back"].tap()
+        app.leavePage()
+        app.leaveCopies()
         if app.buttons["Clear search"].waitForExistence(timeout: 2) { app.buttons["Clear search"].tap() }
     }
 

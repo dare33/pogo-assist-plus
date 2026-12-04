@@ -3,18 +3,18 @@ import XCTest
 extension XCUIApplication {
     /// A short upward drag (a quarter of the screen), so a row is brought up without being thrown past the top as a full swipe does.
     func nudgeUp() {
-        coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)).press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        coordinate(withNormalizedOffset: CGVector(dx: listDX, dy: 0.7)).press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: listDX, dy: 0.45)))
     }
     /// A small drag (a tenth of the screen) up or down, to place a caption just under the search field.
     func smallDrag(up: Bool) {
         let (a, b): (CGFloat, CGFloat) = up ? (0.65, 0.55) : (0.55, 0.65)
-        coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: a)).press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: b)))
+        coordinate(withNormalizedOffset: CGVector(dx: listDX, dy: a)).press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: listDX, dy: b)))
     }
     /// Moves the list's content by `fraction` of the screen's height (positive: down, so what is above comes into view), slowly and holding at the end so the list
     /// stops where the finger stopped. A fast drag throws it on past the mark, and a fixed step wider than the target band then swings it from one side to the other.
     func dragContent(by fraction: CGFloat) {
         let f = max(-0.3, min(0.3, fraction))
-        coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55 - f / 2)).press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.55 + f / 2)),
+        coordinate(withNormalizedOffset: CGVector(dx: listDX, dy: 0.55 - f / 2)).press(forDuration: 0.05, thenDragTo: coordinate(withNormalizedOffset: CGVector(dx: listDX, dy: 0.55 + f / 2)),
                                                                                   withVelocity: .slow, thenHoldForDuration: 0.4)
     }
     /// Waits until the insight is built, which only it can show: under the Raids chip a species row carries its best copy's tag ("Top for Raids"). Puts the chip back on All.
@@ -114,7 +114,7 @@ final class MyPokemonScreenTests: XCTestCase {
         XCTAssertTrue(app.buttons["Export"].exists && app.buttons["More"].firstMatch.exists)
         let title = titleEl.frame, account = accountEl?.frame ?? .zero
         XCTAssertLessThan(account.maxX, title.minX, "the account name is on the left of the title")
-        XCTAssertEqual(title.midX, app.frame.midX, accuracy: 3, "the title is centred")
+        XCTAssertEqual(title.midX, app.splitActive ? app.listCentreX : app.frame.midX, accuracy: 3, "the title is centred (on the list pane in the split, on the screen otherwise)")
     }
 
     func testASpeciesOpensAndClosesInPlace() throws {
@@ -318,7 +318,7 @@ final class MyPokemonScreenTests: XCTestCase {
     /// first on the list, directly under its top, and still there once any momentum would have run out.
     func testALetterPressedWhileTheListIsStillScrollingJumpsThere() throws {
         let app = bigBoxApp()
-        let height = app.frame.height, x = app.frame.midX, listTop = app.textFields["box-search"].frame.maxY
+        let height = app.frame.height, x = app.listCentreX, listTop = app.textFields["box-search"].frame.maxY
         // The list starts in the middle (M), so a fling either way has a long way to go. That jump is the setup, not a round: nothing is coasting.
         letterSpot(app, "M").tap()
         XCTAssertTrue(waitUntil(15) { isAtTop(app, "M", listTop: listTop).ok }, "the setup jump to M")

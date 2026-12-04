@@ -79,7 +79,7 @@ final class SpeciesTopTests: XCTestCase {
         } else {
             XCTAssertTrue(app.staticTexts["IVs not read"].exists, "a copy whose IVs the row does not show reads the same on its page")
         }
-        app.buttons["Back"].firstMatch.tap()
+        app.leavePage()
         XCTAssertTrue(copies(app).firstMatch.waitForExistence(timeout: 5))
     }
 
@@ -156,7 +156,8 @@ final class SpeciesTopTests: XCTestCase {
         XCTAssertTrue(found, "some sample species has no Top or Good copy")
     }
 
-    /// Select mode leaves the cards on show but inert: a tap on one opens nothing.
+    /// Select mode leaves the cards on show but inert on a phone: a tap on one opens nothing. In the split the cards are in the right pane, which Select mode on the left does
+    /// not reach, so there a card still chooses its copy and the left list stays selecting.
     func testSelectModeLeavesTheCardsInert() throws {
         let app = launchPopulated()
         openSpecies(app, "Moltres")
@@ -164,6 +165,14 @@ final class SpeciesTopTests: XCTestCase {
         XCTAssertTrue(raids.waitForExistence(timeout: 5))
         app.buttons["Select"].tap()
         XCTAssertTrue(raids.exists, "still on show")
+        if app.splitActive {
+            // The cards are in the right pane, which Select mode on the left list does not reach: a card still chooses its copy there, and the left list stays selecting.
+            XCTAssertTrue(app.buttons["species-best-raids"].exists, "the cards are on the right, still buttons")
+            raids.tap()
+            XCTAssertTrue(app.buttons["Fix a value"].waitForExistence(timeout: 10), "a card chooses its copy in the right pane")
+            XCTAssertTrue(app.buttons["Cancel"].exists, "the left list is still selecting")
+            return
+        }
         XCTAssertFalse(app.buttons["species-best-raids"].exists, "no longer a button")
         raids.tap()
         XCTAssertFalse(app.buttons["Fix a value"].exists, "a tap on a card opens nothing in Select mode")

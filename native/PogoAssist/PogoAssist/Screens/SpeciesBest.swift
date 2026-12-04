@@ -47,6 +47,8 @@ struct SpeciesBestSection: View {
     let inert: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accent) private var accent
+    /// In the split a card chooses its copy for the page pane instead of pushing the page.
+    @Environment(\.boxPane) private var pane
 
     /// One column from the accessibility text sizes, two across below them (a test reads this).
     static func columns(_ size: DynamicTypeSize) -> Int { size.isAccessibilitySize ? 1 : 2 }
@@ -75,11 +77,15 @@ struct SpeciesBestSection: View {
             face(c).accessibilityElement(children: .ignore).accessibilityLabel(c.spoken + ", not available while selecting")
                 .accessibilityIdentifier("species-best-\(c.activity.rawValue)")
         } else {
-            NavigationLink(value: c.copyId) { face(c) }.buttonStyle(PressStyle())
+            cardLink(c).buttonStyle(PressStyle())
                 .accessibilityElement(children: .ignore).accessibilityLabel(c.spoken)
                 .accessibilityAddTraits(.isButton)
                 .accessibilityIdentifier("species-best-\(c.activity.rawValue)")
         }
+    }
+
+    @ViewBuilder private func cardLink(_ c: BestCard) -> some View {
+        if let pane { Button { pane.choose(CopyRoute(id: c.copyId, league: nil)) } label: { face(c) } } else { NavigationLink(value: c.copyId) { face(c) } }
     }
 
     private func face(_ c: BestCard) -> some View {
