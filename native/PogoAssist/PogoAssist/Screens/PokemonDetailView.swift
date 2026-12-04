@@ -62,6 +62,8 @@ struct PokemonDetailView: View {
     private var pogoAssist: Bool { rankingRaw == Ranking.pogoAssist.rawValue }
 
     private var inPane: Bool { onClose != nil }
+    /// Set on a page pushed from My Pokémon's list: the list is told the league on show and whether an edit or a delete is open (`PushedReport`).
+    @Environment(\.pushedReport) private var pushedReport
 
     var body: some View {
         VStack(spacing: 0) {
@@ -97,6 +99,8 @@ struct PokemonDetailView: View {
         // delete was asked for.
         .confirmDelete($deleting) { if !inPane { dismiss() } }
         .paneEscape(onClose)
+        .onChange(of: tab == .pvp ? league : nil) { _, shown in pushedReport?.showing(id, shown) }
+        .onChange(of: fixing || deleting != nil) { _, open in pushedReport?.busy("page", open) }
         .onChange(of: model.advice) { _, new in adviceGen += 1; if case .ready = new { PageTimings.advice("whole box") } }
         .onChange(of: model.familyStamp) { _, _ in adviceGen += 1 }
         .onChange(of: markKey) { _, _ in PageTimings.drawn() }

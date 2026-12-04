@@ -22,6 +22,8 @@ struct BoxView: View {
     @Binding var path: NavigationPath
     /// The routes behind `path`, in order, as the pushed screens report them (a path cannot be read back): what moves into the split when the window turns wide.
     @State private var pushed = PushedStack()
+    /// The Scan screen is pushed on this stack (it is not part of `path`): nothing moves from under it.
+    var scanOpen = false
     @Environment(\.railActive) private var railActive
     /// What the split shows (the chosen copy, the species whose copies fill the left pane); kept, but not shown, while the tab is not wide.
     @State private var split = BoxSplitState()
@@ -110,10 +112,12 @@ struct BoxView: View {
         .onDisappear { searching = false }
         // The rail's navigation stays up while typing, so a tab picked then must not leave the keyboard over the other tab.
         .onChange(of: active) { _, now in if !now { searching = false } }
-        .navigationDestination(for: String.self) { id in PokemonDetailView(id: id).onAppear { pushed.appeared(.copy(CopyRoute(id: id, league: nil))) } }
-        .navigationDestination(for: CopyRoute.self) { route in PokemonDetailView(id: route.id, initialLeague: route.league).onAppear { pushed.appeared(.copy(route)) } }
-        .navigationDestination(for: SpeciesRoute.self) { route in SpeciesListView(route: route, store: store).onAppear { pushed.appeared(.copies(route)) } }
+        .navigationDestination(for: String.self) { id in PokemonDetailView(id: id).environment(\.pushedReport, pushedReport).onAppear { pushed.appeared(.copy(CopyRoute(id: id, league: nil))) } }
+        .navigationDestination(for: CopyRoute.self) { route in PokemonDetailView(id: route.id, initialLeague: route.league).environment(\.pushedReport, pushedReport).onAppear { pushed.appeared(.copy(route)) } }
+        .navigationDestination(for: SpeciesRoute.self) { route in SpeciesListView(route: route, store: store).environment(\.pushedReport, pushedReport).onAppear { pushed.appeared(.copies(route)) } }
         .onChange(of: path.count) { _, count in pushed.popped(toDepth: count) }
+        // The window turned wide while a pushed screen had a sheet, a dialog or Select mode open, or with the Scan screen on top: the move waits until that is closed.
+        .onChange(of: pushed.busy.isEmpty && !scanOpen) { _, free in if free, wideLayout { adoptPushed(); reconcileSplit() } }
         .confirmationDialog("Discard the waiting scan?", isPresented: $confirmDiscardWaiting, titleVisibility: .visible) {
             Button("Discard scan", role: .destructive) { model.discardWaitingScan() }
         } message: { Text(model.waitingScan.map { $0.damaged ? "It is thrown away without being added to any box." : "The scan for \($0.account) is thrown away without being added to its box." } ?? "") }
@@ -166,13 +170,18 @@ struct BoxView: View {
     // MARK: the split
 
     /// The window turned wide with screens pushed from the list: they move into the split and the stack goes back to the list in one step (two separate pops in one update
-    /// would race). Not done when the report and the path disagree (a route pushed twice, say): the screens then stay pushed, as they were before this existed.
+    /// would race). Not done when the report and the path disagree (a route pushed twice, say): the screens then stay pushed, as they were before this existed. Nor while a
+    /// pushed screen has something open that the move would throw away (an edit being typed, picked copies), nor under the Scan screen: it is done when those close.
     private func adoptPushed() {
-        guard !pushed.routes.isEmpty, pushed.routes.count == path.count else { return }
-        split.adopt(pushed.routes)
+        guard !pushed.routes.isEmpty, pushed.routes.count == path.count, pushed.busy.isEmpty, !scanOpen else { return }
+        split.adopt(pushed.adopted)
         pushed = PushedStack()
         path = NavigationPath()
         searching = false
+    }
+
+    private var pushedReport: PushedReport {
+        PushedReport(showing: { pushed.showing(id: $0, league: $1) }, busy: { pushed.setBusy($0, $1) })
     }
 
     private func reconcileSplit() { split.reconcile(exists: { model.entry($0) != nil }) }

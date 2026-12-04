@@ -275,11 +275,15 @@ final class BoxSplitScreenTests: XCTestCase {
         app.buttons["see-all"].tap()
         let rows = app.buttons.matching(identifier: "pokemon-row")
         XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
-        rows.element(boundBy: 0).tap()
+        // The second copy, so that a move which lands on the list's first copy fails.
+        rows.element(boundBy: 1).tap()
         XCTAssertTrue(any(app, "details-card").waitForExistence(timeout: 10), "the copy's page is pushed")
         XCTAssertTrue(app.buttons["Back"].exists)
+        let pushedCard = cardWords(app)
+        XCTAssertFalse(pushedCard.isEmpty)
         try turnWide(app)
         XCTAssertTrue(app.buttons["box-split-close"].waitForExistence(timeout: 10), "the copy is the split's chosen page")
+        XCTAssertEqual(cardWords(app), pushedCard, "the page in the pane is the copy that was pushed")
         XCTAssertTrue(app.buttons["box-split-copies-back"].exists, "its copies list covers the left pane")
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == 'Back'")).count, 1, "nothing is left pushed over the split: the only Back is the copies list's own")
         XCTAssertTrue(any(app, "details-card").exists)
@@ -298,6 +302,12 @@ final class BoxSplitScreenTests: XCTestCase {
         try turnWide(app)
         XCTAssertTrue(app.buttons["box-split-copies-back"].waitForExistence(timeout: 10), "the copies list covers the left pane")
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == 'Back'")).count, 1, "nothing is left pushed over the split: the only Back is the copies list's own")
-        XCTAssertTrue(any(app, "box-split-species").exists || any(app, "box-split-placeholder").exists, "the right pane shows no page")
+        XCTAssertFalse(app.buttons["box-split-close"].exists, "the right pane shows no page")
+        XCTAssertFalse(any(app, "details-card").exists)
+    }
+
+    /// The details card's words (name, CP, level, the three IVs): enough to tell one copy from another.
+    private func cardWords(_ app: XCUIApplication) -> [String] {
+        any(app, "details-card").staticTexts.allElementsBoundByIndex.map(\.label)
     }
 }

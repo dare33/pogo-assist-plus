@@ -39,13 +39,48 @@ enum PushedRoute: Equatable {
 /// was popped, drops what was above it; the stack's depth drops what a swipe-back or Back removed.
 struct PushedStack: Equatable {
     private(set) var routes: [PushedRoute] = []
+    /// The league a pushed page shows now, once the person has changed its tab or league tile (nil: not on the PvP tab). A page they have not touched has no entry.
+    private var shown: [String: String?] = [:]
+    /// Pushed screens with something open that a move would throw away: a sheet, a dialog, Select mode.
+    private(set) var busy = Set<String>()
 
     mutating func appeared(_ route: PushedRoute) {
-        if let i = routes.lastIndex(of: route) { routes.removeSubrange((i + 1)...) } else { routes.append(route) }
+        if let i = routes.lastIndex(of: route) { routes.removeSubrange((i + 1)...) } else {
+            routes.append(route)
+            if case .copy(let r) = route { shown[r.id] = nil }   // a page pushed afresh starts from its own route
+        }
     }
 
     mutating func popped(toDepth depth: Int) {
         if routes.count > depth { routes.removeSubrange(max(depth, 0)...) }
+        if routes.isEmpty { shown = [:]; busy = [] }
+    }
+
+    mutating func showing(id: String, league: String?) { shown[id] = .some(league) }
+
+    mutating func setBusy(_ key: String, _ on: Bool) { if on { busy.insert(key) } else { busy.remove(key) } }
+
+    /// What moves into the split: the routes, each page with the league it shows now.
+    var adopted: [PushedRoute] {
+        routes.map { route in
+            if case .copy(let r) = route, let league = shown[r.id] { return .copy(CopyRoute(id: r.id, league: league)) }
+            return route
+        }
+    }
+}
+
+/// How a screen pushed from My Pokémon's list tells the list what it shows and whether it has something open. Nil everywhere else (the split's panes, the Hub's pages).
+struct PushedReport {
+    var showing: (_ id: String, _ league: String?) -> Void
+    var busy: (_ key: String, _ on: Bool) -> Void
+}
+
+private struct PushedReportKey: EnvironmentKey { static let defaultValue: PushedReport? = nil }
+
+extension EnvironmentValues {
+    var pushedReport: PushedReport? {
+        get { self[PushedReportKey.self] }
+        set { self[PushedReportKey.self] = newValue }
     }
 }
 

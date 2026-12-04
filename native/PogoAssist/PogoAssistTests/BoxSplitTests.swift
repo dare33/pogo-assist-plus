@@ -106,6 +106,38 @@ final class BoxSplitTests: XCTestCase {
         XCTAssertEqual(s.copies, moltres)
     }
 
+    func testAPushedPageMovesWithTheLeagueItShowsNow() {
+        let list = PushedRoute.copies(moltres)
+        var p = PushedStack()
+        p.appeared(list); p.appeared(.copy(CopyRoute(id: "a", league: "gl")))
+        XCTAssertEqual(p.adopted, [list, .copy(CopyRoute(id: "a", league: "gl"))], "untouched, the league it was opened with")
+        p.showing(id: "a", league: "ul")
+        XCTAssertEqual(p.adopted, [list, .copy(CopyRoute(id: "a", league: "ul"))])
+        p.showing(id: "a", league: nil)   // off the PvP tab
+        XCTAssertEqual(p.adopted, [list, .copy(CopyRoute(id: "a", league: nil))])
+        XCTAssertEqual(p.routes.count, 2, "what the page shows does not change the stack's depth")
+        p.popped(toDepth: 1)
+        p.appeared(.copy(CopyRoute(id: "a", league: nil)))   // pushed afresh: it starts from its own route
+        XCTAssertEqual(p.adopted, [list, .copy(CopyRoute(id: "a", league: nil))])
+        p.showing(id: "a", league: "ml")
+        p.popped(toDepth: 0)
+        p.appeared(.copy(CopyRoute(id: "a", league: nil)))
+        XCTAssertEqual(p.adopted, [.copy(CopyRoute(id: "a", league: nil))], "nothing is remembered once the stack is empty")
+    }
+
+    func testSomethingOpenOnAPushedScreenIsRememberedUntilItCloses() {
+        var p = PushedStack()
+        p.appeared(.copies(moltres))
+        p.setBusy("copies", true); p.setBusy("page", true)
+        p.setBusy("copies", false)
+        XCTAssertEqual(p.busy, ["page"])
+        p.setBusy("page", false)
+        XCTAssertTrue(p.busy.isEmpty)
+        p.setBusy("page", true)
+        p.popped(toDepth: 0)
+        XCTAssertTrue(p.busy.isEmpty, "a screen that is gone holds nothing")
+    }
+
     func testThePushedStackFollowsAppearingAndPopping() {
         let list = PushedRoute.copies(moltres), page = PushedRoute.copy(CopyRoute(id: "a", league: nil))
         var p = PushedStack()

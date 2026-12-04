@@ -38,7 +38,7 @@ struct RootView: View {
     /// The Box tab's stack, with a path of its own that BoxView can clear (see `boxPath`).
     private var boxStack: some View {
         NavigationStack(path: $boxPath) {
-            BoxView(path: $boxPath, active: tab == .box).navigationDestination(isPresented: scanBinding(for: .box)) { ScanView().hidesTabBar() }
+            BoxView(path: $boxPath, scanOpen: scanOpen && tab == .box, active: tab == .box).navigationDestination(isPresented: scanBinding(for: .box)) { ScanView().hidesTabBar() }
         }
     }
 

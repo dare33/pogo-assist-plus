@@ -14,6 +14,8 @@ struct SpeciesListView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     /// In the split this list fills the left pane: Back is drawn in its header, a tap chooses the copy for the page pane, and the page's "your best" cards are in that pane.
     @Environment(\.boxPane) private var pane
+    /// Set on a copies list pushed from My Pokémon's list: the list is told while Select mode or a dialog is open (`PushedReport`).
+    @Environment(\.pushedReport) private var pushedReport
     @State private var selecting = false
     @State private var choosingExport = false
     @State private var picked = Set<String>()
@@ -91,6 +93,7 @@ struct SpeciesListView: View {
         .toolbar(.hidden, for: .navigationBar)
         .hidesTabBar(pane == nil)   // in the split the floating bar stays: this is not a pushed screen
         .confirmDelete($deleting)
+        .onChange(of: selecting || choosingExport || deleting != nil || rankingInfo) { _, open in pushedReport?.busy("copies", open) }
         .onChange(of: ms.isEmpty) { _, empty in if empty { if let pane { pane.closeCopies() } else { dismiss() } } }
         // In the split this list can be put back after a fold, with its copies deleted meanwhile: it then starts empty, which the change above never sees.
         .onAppear { if ms.isEmpty, let pane { pane.closeCopies() } }
