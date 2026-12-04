@@ -478,6 +478,10 @@ reader sees one frame in four and 21 Pokemon on screen for 1.2 s each are never 
   signature and the separator frames both miss swipes), and also when a tick DID see it but the card readings that bracket
   the swipe are only 0.4 s apart (the old card still readable on the first changed frame, one blank, the new card on the
   third): that is shorter than the 0.55 s the tick rule needs, and a test documents it (`testKnownLimit...`).
+- On the Duo, identical neighbours are separated by a tick in a short gap with a few blank readings (see `Refine` above) or, for a pair near the start or end of a
+  scan paged by command, by the beat (`splitByTiming` judges a row with fewer than three measured stays on one side by the other side's median alone when it is
+  within 12% of the command's period, and allows 1.2 s of unread frames beside the row, `timingNearEndMaxGapSeconds`; the first and last rows stay out). A pair
+  with no tick (hand paging, or a paced scan whose ticks were missed) in the middle of the scan still merges. Tests: `DuoTwinTests` (three live scans with two identical Yveltal).
 - A merged row is NOT always flagged. `long-stay` needs a span of 2.4 s: two identical Pokemon at a 1.2 s pace merge into
   about 2.0 to 2.2 s and carry no flag at all; at a 2.1 s pace the row is flagged.
 - A swipe tick can split one Pokemon in two when readings were dropped (the iPad's leader animation): the fragments
@@ -562,8 +566,10 @@ interpreter).
 - `Refine` is a separate Swift post-pass over the JavaScript result (`CoreEngine.finish` itself stays a pure
   pass-through), reconciled with `LiveGrouper` run over the same readings and ticks. The JavaScript rows are the base for
   every value. Twin: one JavaScript row that spans two or more consecutive `LiveGrouper` rows of the same name, HP, bars and
-  related CP is cut only where card readings are 0.55 s or more apart AND a reading in the gap is flagged `mid-swipe`
-  (labelled real clips show that ticks and separator frames alone also fire on the menu, the notification centre and a
+  related CP is cut only where card readings are 0.55 s or more apart AND a reading in the gap is flagged `mid-swipe`, or (the
+  Duo's 9:16 layout, where a sliding card reads as no CP and no bar, never `mid-swipe`) a swipe tick lies in the gap with one or two readings
+  that carry neither a CP nor an HP, or more of them in a gap of 1.25 s or less (`Refine.swipeGapMaxSeconds`; the blank frames are read faster than card
+  frames, so a swipe can leave three) (labelled real clips show that ticks and separator frames alone also fire on the menu, the notification centre and a
   covered CP; see `TwinSplitTests`); a disagreement in HP, bars or CP is recorded in `disagreements`. Hidden CP: a
   `cp-not-read` entry with one possible CP becomes a row (`cp-computed:<cp>`) when `LiveGrouper` computed or recovered
   that CP for the stretch; it is dropped as a duplicate only when the row beside it is the same Pokemon with equal settled
