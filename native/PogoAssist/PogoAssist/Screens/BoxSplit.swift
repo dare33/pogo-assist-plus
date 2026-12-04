@@ -44,11 +44,10 @@ struct BoxSplitState: Equatable {
     /// A different account is a different box: nothing carries over.
     mutating func accountChanged() { self = BoxSplitState() }
 
-    /// After the box changed (a scan, an import, a delete) or the layout did. The choice goes when the Pokémon is gone from the box, or when the split no longer applies
-    /// (the Duo folded or turned tall, an accessibility text size): the list then shows as a phone's does, with nothing pushed. The copies list goes with the split too, so it
-    /// is not still open when the split comes back.
-    mutating func reconcile(applies: Bool, exists: (String) -> Bool) {
-        guard applies else { self = BoxSplitState(); return }
+    /// After the box changed (a scan, an import, a delete). The choice goes when the Pokémon is gone from the box. It does not go when the split stops applying (the Duo
+    /// folded or turned tall, an accessibility text size): the single column shows as a phone's does with nothing pushed, and the choice and the open copies list are
+    /// shown again when the split comes back.
+    mutating func reconcile(exists: (String) -> Bool) {
         if let id = chosen?.id, !exists(id) { chosen = nil }
     }
 }

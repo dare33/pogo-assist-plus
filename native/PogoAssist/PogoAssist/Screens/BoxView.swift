@@ -19,7 +19,7 @@ struct BoxView: View {
     /// The tab lays out wide (`WideLayout.lays`): the list and the Pokémon page go side by side (`BoxSplit`).
     @Environment(\.wideLayout) private var wideLayout
     @Environment(\.railActive) private var railActive
-    /// What the split shows (the chosen copy, the species whose copies fill the left pane); idle and ignored while the tab is not wide.
+    /// What the split shows (the chosen copy, the species whose copies fill the left pane); kept, but not shown, while the tab is not wide.
     @State private var split = BoxSplitState()
     /// The header's measured height, so the page pane's first card starts level with the list's search field under it.
     @State private var headerHeight = BoxSplit.headerFallback
@@ -95,7 +95,8 @@ struct BoxView: View {
 
     var body: some View {
         Group {
-            if wideLayout { splitLayout } else { column }
+            // One structure for both layouts: the list's scroll position lives in `column`'s identity, so a fold or a turn must not move it to another parent.
+            splitLayout
         }
         .background(Theme.bg.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
@@ -154,7 +155,10 @@ struct BoxView: View {
 
     // MARK: the split
 
-    private func reconcileSplit() { split.reconcile(applies: wideLayout, exists: { model.entry($0) != nil }) }
+    private func reconcileSplit() { split.reconcile(exists: { model.entry($0) != nil }) }
+
+    /// What the copies list covers: only while the split shows. Narrow, the state is kept (it is shown again when the window is wide) but the list shows as a phone's does.
+    private var copiesOpen: Bool { wideLayout && split.copies != nil }
 
     private var pane: BoxPane {
         BoxPane(chosen: split.chosenId,
@@ -171,19 +175,22 @@ struct BoxView: View {
                 // "See all" puts a species' copies over the list; the list stays underneath, so Back returns to its scroll position and its open species.
                 ZStack {
                     column
-                        .opacity(split.copies == nil ? 1 : 0)
-                        .allowsHitTesting(split.copies == nil)
-                        .accessibilityHidden(split.copies != nil)
-                    if let route = split.copies { SpeciesListView(route: route, store: store) }
+                        .opacity(copiesOpen ? 0 : 1)
+                        .allowsHitTesting(!copiesOpen)
+                        .accessibilityHidden(copiesOpen)
+                    if copiesOpen, let route = split.copies { SpeciesListView(route: route, store: store) }
                 }
-                .frame(width: BoxSplit.listWidth(container: g.size.width))
-                pagePane
-                    .padding(.top, headerHeight + BoxSplit.searchTop)
-                    .padding(.trailing, BoxSplit.trailingMargin)
+                .frame(width: wideLayout ? BoxSplit.listWidth(container: g.size.width) : g.size.width)
+                if wideLayout {
+                    pagePane
+                        .padding(.top, headerHeight + BoxSplit.searchTop)
+                        .padding(.trailing, BoxSplit.trailingMargin)
+                }
             }
+            .frame(maxHeight: .infinity, alignment: .top)
         }
         .environment(\.wideLayout, false)
-        .environment(\.boxPane, pane)
+        .environment(\.boxPane, wideLayout ? pane : nil)
     }
 
     @ViewBuilder private var pagePane: some View {
@@ -201,7 +208,7 @@ struct BoxView: View {
     /// The list is covered by a species' copies in the split, so its header is not on show. A menu or button covered that way is invisible but, like a menu in a hidden stack,
     /// stays reachable by accessibility, so it is left out: the account menu and the sort menu on every wide device, Export and More too except on the Duo, where they are in the
     /// rail (`RailControls`), which keeps them and never draws them here.
-    private var covered: Bool { split.copies != nil }
+    private var covered: Bool { copiesOpen }
     private var headerCovered: Bool { covered && !railActive }
 
     private var header: some View {

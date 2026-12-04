@@ -53,18 +53,32 @@ final class BoxSplitTests: XCTestCase {
     func testAChoiceGoesWhenItsPokemonIsGone() {
         var s = BoxSplitState()
         s.choose(CopyRoute(id: "a", league: nil))
-        s.reconcile(applies: true, exists: exists)
+        s.reconcile(exists: exists)
         XCTAssertEqual(s.chosenId, "a", "a copy that is still in the box stays")
-        s.reconcile(applies: true, exists: { _ in false })
+        s.reconcile(exists: { _ in false })
         XCTAssertNil(s.chosen, "deleted, or not in the box after a scan or an import")
     }
 
-    func testTheChoiceAndTheCopiesListGoWhenTheLayoutStopsBeingWide() {
+    func testTheChoiceAndTheCopiesListAreKeptWhileTheLayoutIsNarrow() {
+        // The view calls reconcile on a fold too, with the copy still in the box: nothing is dropped, so the split comes back as it was.
+        var s = BoxSplitState()
+        let route = SpeciesRoute(title: "Moltres", query: .none, chip: .all)
+        s.openCopies(route)
+        s.choose(CopyRoute(id: "a", league: "gl"))
+        let before = s
+        s.reconcile(exists: exists)
+        XCTAssertEqual(s, before)
+        XCTAssertEqual(s.copies, route)
+        XCTAssertEqual(s.chosenId, "a")
+    }
+
+    func testACopyDeletedWhileNarrowIsDroppedButTheCopiesListStays() {
         var s = BoxSplitState()
         s.openCopies(SpeciesRoute(title: "Moltres", query: .none, chip: .all))
         s.choose(CopyRoute(id: "a", league: nil))
-        s.reconcile(applies: false, exists: exists)
-        XCTAssertEqual(s, BoxSplitState())
+        s.reconcile(exists: { _ in false })
+        XCTAssertNil(s.chosen)
+        XCTAssertNotNil(s.copies)
     }
 
     func testAnotherAccountStartsEmpty() {
@@ -88,9 +102,9 @@ final class BoxSplitTests: XCTestCase {
         // delete is in `PokemonDetailView`'s confirmation closure and is not pinned by a test.
         var s = BoxSplitState()
         s.choose(CopyRoute(id: "b", league: nil))
-        s.reconcile(applies: true, exists: { $0 != "a" })
+        s.reconcile(exists: { $0 != "a" })
         XCTAssertEqual(s.chosenId, "b")
-        s.reconcile(applies: true, exists: { $0 != "b" })
+        s.reconcile(exists: { $0 != "b" })
         XCTAssertNil(s.chosen)
     }
 
