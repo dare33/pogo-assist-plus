@@ -240,4 +240,64 @@ final class BoxSplitScreenTests: XCTestCase {
         XCTAssertLessThan(jump.frame.maxX, list.maxX + 40, "the letters sit at the list's edge, not the screen's")
         XCTAssertLessThan(jump.frame.midX, app.frame.midX)
     }
+
+    // MARK: screens pushed while narrow move into the split
+
+    /// An iPad mini held upright is narrow (744 pt) and turned on its side wide (1133 pt): the one honest way a simulator has to widen the window (the phone is portrait only). Skips where the
+    /// window is already wide (an iPad Pro or Air) or does not become wide when turned (a phone).
+    private func launchNarrow() throws -> XCUIApplication {
+        XCUIDevice.shared.orientation = .portrait
+        addTeardownBlock { XCUIDevice.shared.orientation = .portrait }
+        let csv = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("fixtures/greg-2026-10-22.box.csv").path
+        let app = XCUIApplication()
+        app.launchArguments = ["-uitest-reset", "-appearance", "light", "-uitest-today", "2026-10-25", "-uitest-seed-box", csv, "-uitest-az-always"]
+        app.launch()
+        XCTAssertTrue(app.buttons.matching(identifier: "species-row").firstMatch.waitForExistence(timeout: 90), "the big box shows its species")
+        try XCTSkipIf(app.windows.firstMatch.frame.width >= 800, "the window starts wide: there is nothing to widen")
+        return app
+    }
+
+    private func turnWide(_ app: XCUIApplication) throws {
+        XCUIDevice.shared.orientation = .landscapeLeft
+        try XCTSkipUnless(waitUntil(10) { app.windows.firstMatch.frame.width >= 800 }, "turned on its side the window is not wide")
+    }
+
+    private func waitUntil(_ seconds: TimeInterval, _ check: () -> Bool) -> Bool {
+        let end = Date().addingTimeInterval(seconds)
+        while Date() < end { if check() { return true }; usleep(200_000) }
+        return check()
+    }
+
+    func testACopiesListAndACopyPushedWhileNarrowMoveIntoTheSplitWhenTheWindowTurnsWide() throws {
+        let app = try launchNarrow()
+        open(app, "Moltres", waitsForBest: false)
+        app.buttons["see-all"].tap()
+        let rows = app.buttons.matching(identifier: "pokemon-row")
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 10))
+        rows.element(boundBy: 0).tap()
+        XCTAssertTrue(any(app, "details-card").waitForExistence(timeout: 10), "the copy's page is pushed")
+        XCTAssertTrue(app.buttons["Back"].exists)
+        try turnWide(app)
+        XCTAssertTrue(app.buttons["box-split-close"].waitForExistence(timeout: 10), "the copy is the split's chosen page")
+        XCTAssertTrue(app.buttons["box-split-copies-back"].exists, "its copies list covers the left pane")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == 'Back'")).count, 1, "nothing is left pushed over the split: the only Back is the copies list's own")
+        XCTAssertTrue(any(app, "details-card").exists)
+        // Back to tall: the folded list shows with nothing pushed.
+        XCUIDevice.shared.orientation = .portrait
+        XCTAssertTrue(app.textFields["box-search"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Back"].exists)
+        XCTAssertFalse(any(app, "details-card").exists)
+    }
+
+    func testACopiesListPushedWhileNarrowMovesIntoTheSplitWhenTheWindowTurnsWide() throws {
+        let app = try launchNarrow()
+        open(app, "Moltres", waitsForBest: false)
+        app.buttons["see-all"].tap()
+        XCTAssertTrue(app.buttons.matching(identifier: "pokemon-row").firstMatch.waitForExistence(timeout: 10))
+        try turnWide(app)
+        XCTAssertTrue(app.buttons["box-split-copies-back"].waitForExistence(timeout: 10), "the copies list covers the left pane")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == 'Back'")).count, 1, "nothing is left pushed over the split: the only Back is the copies list's own")
+        XCTAssertTrue(any(app, "box-split-species").exists || any(app, "box-split-placeholder").exists, "the right pane shows no page")
+    }
 }

@@ -83,6 +83,45 @@ final class BoxSplitTests: XCTestCase {
         XCTAssertNotNil(s.copies)
     }
 
+    private let moltres = SpeciesRoute(title: "Moltres", query: .none, chip: .all)
+
+    func testScreensPushedWhileNarrowMoveIntoTheSplit() {
+        var s = BoxSplitState()
+        s.adopt([.copies(moltres), .copy(CopyRoute(id: "a", league: "gl"))])
+        XCTAssertEqual(s.copies, moltres)
+        XCTAssertEqual(s.chosen, CopyRoute(id: "a", league: "gl"), "the page, with its league")
+        s.adopt([.copy(CopyRoute(id: "b", league: nil))])
+        XCTAssertNil(s.copies, "what was kept from before gives way to what was pushed")
+        XCTAssertEqual(s.chosenId, "b")
+        s.adopt([.copies(moltres)])
+        XCTAssertNil(s.chosen)
+        XCTAssertEqual(s.copies, moltres)
+    }
+
+    func testAPushedCopyDeletedBeforeTheWindowTurnedWideIsDropped() {
+        var s = BoxSplitState()
+        s.adopt([.copies(moltres), .copy(CopyRoute(id: "a", league: nil))])
+        s.reconcile(exists: { _ in false })
+        XCTAssertNil(s.chosen)
+        XCTAssertEqual(s.copies, moltres)
+    }
+
+    func testThePushedStackFollowsAppearingAndPopping() {
+        let list = PushedRoute.copies(moltres), page = PushedRoute.copy(CopyRoute(id: "a", league: nil))
+        var p = PushedStack()
+        p.appeared(list); p.appeared(page)
+        XCTAssertEqual(p.routes, [list, page])
+        p.appeared(list)   // the page was popped and the list is on show again
+        XCTAssertEqual(p.routes, [list])
+        p.appeared(page)
+        p.popped(toDepth: 1)
+        XCTAssertEqual(p.routes, [list])
+        p.popped(toDepth: 0)
+        XCTAssertEqual(p.routes, [])
+        p.popped(toDepth: 0)
+        XCTAssertEqual(p.routes, [])
+    }
+
     func testAnotherAccountStartsEmpty() {
         var s = BoxSplitState()
         s.openCopies(SpeciesRoute(title: "Moltres", query: .none, chip: .all))

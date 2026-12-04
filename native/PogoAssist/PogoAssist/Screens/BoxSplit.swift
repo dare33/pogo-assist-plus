@@ -29,6 +29,26 @@ enum BoxSplit {
     static let fadeWidth: CGFloat = 24
 }
 
+/// A screen pushed from My Pokémon's list while the window is narrow.
+enum PushedRoute: Equatable {
+    case copies(SpeciesRoute)
+    case copy(CopyRoute)
+}
+
+/// The pushed screens in order, kept from what each reports as it appears (a `NavigationPath` cannot be read back). A screen that appears again, because the one above it
+/// was popped, drops what was above it; the stack's depth drops what a swipe-back or Back removed.
+struct PushedStack: Equatable {
+    private(set) var routes: [PushedRoute] = []
+
+    mutating func appeared(_ route: PushedRoute) {
+        if let i = routes.lastIndex(of: route) { routes.removeSubrange((i + 1)...) } else { routes.append(route) }
+    }
+
+    mutating func popped(toDepth depth: Int) {
+        if routes.count > depth { routes.removeSubrange(max(depth, 0)...) }
+    }
+}
+
 /// What the split remembers: the copy shown in the page pane, and the species whose copies replace the list in the left pane ("See all N copies").
 struct BoxSplitState: Equatable {
     var chosen: CopyRoute?
@@ -40,6 +60,18 @@ struct BoxSplitState: Equatable {
     mutating func close() { chosen = nil }
     mutating func openCopies(_ route: SpeciesRoute) { copies = route }
     mutating func closeCopies() { copies = nil }
+
+    /// The window turned wide with these screens pushed: the last copies list covers the list and the last copy is the chosen one, in place of anything kept from before (what
+    /// the person has just been looking at is the newer). A copy that is gone from the box goes at the next `reconcile`.
+    mutating func adopt(_ pushed: [PushedRoute]) {
+        self = BoxSplitState()
+        for route in pushed {
+            switch route {
+            case .copies(let r): copies = r
+            case .copy(let r): chosen = r
+            }
+        }
+    }
 
     /// A different account is a different box: nothing carries over.
     mutating func accountChanged() { self = BoxSplitState() }

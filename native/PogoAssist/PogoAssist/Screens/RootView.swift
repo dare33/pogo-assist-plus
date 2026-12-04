@@ -27,10 +27,19 @@ struct RootView: View {
     @State private var wide = false
     /// A scan that has just ended opened the Scan screen's Done state; the Scan screen closes again when its review ends.
     @State private var doneRun = false
+    /// What is pushed on the Box tab from My Pokémon; BoxView clears it when the window turns wide and the screens move into the split.
+    @State private var boxPath = NavigationPath()
 
     /// The scan screen is pushed on the current tab's stack only, so it is built once.
     private func scanBinding(for t: AppTab) -> Binding<Bool> {
         Binding(get: { scanOpen && tab == t }, set: { if !$0 { scanOpen = false } })
+    }
+
+    /// The Box tab's stack, with a path of its own that BoxView can clear (see `boxPath`).
+    private var boxStack: some View {
+        NavigationStack(path: $boxPath) {
+            BoxView(path: $boxPath, active: tab == .box).navigationDestination(isPresented: scanBinding(for: .box)) { ScanView().hidesTabBar() }
+        }
     }
 
     var body: some View {
@@ -40,7 +49,7 @@ struct RootView: View {
             Theme.bg.ignoresSafeArea()
             // The two stacks sit in one capped, centred column; the background above stays outside it so it fills the screen.
             ZStack {
-                NavigationStack { BoxView(active: tab == .box).navigationDestination(isPresented: scanBinding(for: .box)) { ScanView().hidesTabBar() } }
+                boxStack
                     .environment(\.railTabShown, tab == .box)
                     .transformPreference(HidesTabBarKey.self) { $0 = HidesTabBarKey.contribution($0, tabShown: tab == .box) }
                     .opacity(tab == .box ? 1 : 0).allowsHitTesting(tab == .box).accessibilityHidden(tab != .box)

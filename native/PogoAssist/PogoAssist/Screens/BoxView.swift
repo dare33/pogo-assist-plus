@@ -18,6 +18,10 @@ struct BoxView: View {
     @StateObject private var store = BoxIndexStore()
     /// The tab lays out wide (`WideLayout.lays`): the list and the Pokémon page go side by side (`BoxSplit`).
     @Environment(\.wideLayout) private var wideLayout
+    /// The box tab's stack path: what is pushed from this list (copies lists, Pokémon pages). Held by the stack's owner so a window that becomes wide can clear it in one step.
+    @Binding var path: NavigationPath
+    /// The routes behind `path`, in order, as the pushed screens report them (a path cannot be read back): what moves into the split when the window turns wide.
+    @State private var pushed = PushedStack()
     @Environment(\.railActive) private var railActive
     /// What the split shows (the chosen copy, the species whose copies fill the left pane); kept, but not shown, while the tab is not wide.
     @State private var split = BoxSplitState()
@@ -106,9 +110,10 @@ struct BoxView: View {
         .onDisappear { searching = false }
         // The rail's navigation stays up while typing, so a tab picked then must not leave the keyboard over the other tab.
         .onChange(of: active) { _, now in if !now { searching = false } }
-        .navigationDestination(for: String.self) { PokemonDetailView(id: $0) }
-        .navigationDestination(for: CopyRoute.self) { PokemonDetailView(id: $0.id, initialLeague: $0.league) }
-        .navigationDestination(for: SpeciesRoute.self) { SpeciesListView(route: $0, store: store) }
+        .navigationDestination(for: String.self) { id in PokemonDetailView(id: id).onAppear { pushed.appeared(.copy(CopyRoute(id: id, league: nil))) } }
+        .navigationDestination(for: CopyRoute.self) { route in PokemonDetailView(id: route.id, initialLeague: route.league).onAppear { pushed.appeared(.copy(route)) } }
+        .navigationDestination(for: SpeciesRoute.self) { route in SpeciesListView(route: route, store: store).onAppear { pushed.appeared(.copies(route)) } }
+        .onChange(of: path.count) { _, count in pushed.popped(toDepth: count) }
         .confirmationDialog("Discard the waiting scan?", isPresented: $confirmDiscardWaiting, titleVisibility: .visible) {
             Button("Discard scan", role: .destructive) { model.discardWaitingScan() }
         } message: { Text(model.waitingScan.map { $0.damaged ? "It is thrown away without being added to any box." : "The scan for \($0.account) is thrown away without being added to its box." } ?? "") }
@@ -140,6 +145,7 @@ struct BoxView: View {
         .task(id: SectionKey(query: query, chip: chip, sort: sort, version: store.version, insightVersion: store.insightVersion, pogoAssist: pogoAssist)) { await recompute() }
         // The choice does not outlive its box: another account, or a Pokémon deleted or gone after a scan or an import. It does outlive a fold: it is kept while narrow.
         .onChange(of: wideLayout) { _, wide in
+            if wide { adoptPushed() }
             reconcileSplit()
             // Unfolding with a copies list kept from before puts it back over the list: typing begun on the folded list ends, as it does when "See all" is tapped.
             if wide, split.copies != nil { searching = false }
@@ -158,6 +164,16 @@ struct BoxView: View {
     }
 
     // MARK: the split
+
+    /// The window turned wide with screens pushed from the list: they move into the split and the stack goes back to the list in one step (two separate pops in one update
+    /// would race). Not done when the report and the path disagree (a route pushed twice, say): the screens then stay pushed, as they were before this existed.
+    private func adoptPushed() {
+        guard !pushed.routes.isEmpty, pushed.routes.count == path.count else { return }
+        split.adopt(pushed.routes)
+        pushed = PushedStack()
+        path = NavigationPath()
+        searching = false
+    }
 
     private func reconcileSplit() { split.reconcile(exists: { model.entry($0) != nil }) }
 
