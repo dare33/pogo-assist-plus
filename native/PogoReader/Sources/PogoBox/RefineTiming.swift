@@ -150,6 +150,7 @@ extension Refine {
 
     /// How many periods a stay is: n periods, or n periods plus a join, whichever fits better; nil when no n >= 1 fits within `timingMultipleTolerance`.
     static func periodsFit(stay: Double, period: Double, join: Double) -> (n: Int, resid: Double, joined: Bool)? {
+        guard period > 0, stay.isFinite, period.isFinite else { return nil }   // a zero period (a malformed hint) would trap in the Int conversion below
         var best: (n: Int, resid: Double, joined: Bool)?
         for joined in join > 0 ? [false, true] : [false] {
             let extra = joined ? join : 0

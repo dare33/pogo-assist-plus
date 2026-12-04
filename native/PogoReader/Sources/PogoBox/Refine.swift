@@ -32,8 +32,8 @@ import PogoReader
 public enum Refine {
     /// A swipe needs at least this long, so card readings closer than this cannot have a swipe between them.
     public static let minSwipeGap = 0.55
-    /// Between two cards cut by a tick and blank readings (no `mid-swipe`): the longest gap, in seconds, between the card readings that bracket a swipe (a Duo swipe leaves
-    /// 1.0 to 1.2 s on the three logs, with two or three blank readings; a menu or notification peek on the labelled clips is also about 1.0 s, which is why the beat is needed as well).
+    /// Between two cards cut by a tick and blank readings (no `mid-swipe`): the longest gap, in seconds, between the card readings that bracket a swipe (the two identical Yveltal are 1.00 and 1.20 s apart on the two ticked
+    /// Duo logs, with three and two blank readings, so the cap has 0.05 s over the larger; an ordinary Duo swipe measures 0.8 to 1.0 s; a menu or notification peek on the labelled clips is also about 1.0 s, which is why the beat is needed as well).
     public static let swipeGapMaxSeconds = 1.25
 
     public struct Change: Equatable {

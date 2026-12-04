@@ -478,15 +478,14 @@ reader sees one frame in four and 21 Pokemon on screen for 1.2 s each are never 
   signature and the separator frames both miss swipes), and also when a tick DID see it but the card readings that bracket
   the swipe are only 0.4 s apart (the old card still readable on the first changed frame, one blank, the new card on the
   third): that is shorter than the 0.55 s the tick rule needs, and a test documents it (`testKnownLimit...`).
-- On the Duo, identical neighbours are separated two ways, both only under a paging hint (a scan paged by command). (1) `Refine` rule (a): a tick in a gap of at most
+- On the Duo, identical neighbours are separated two ways. Path (1) needs a paging hint (a scan paged by command); so does the near-start-or-end part of path (2), while the two-sided timing split also runs with no hint under its stricter whole-scan regularity, as on every device. (1) `Refine` rule (a): a tick in a gap of at most
   `Refine.swipeGapMaxSeconds` (1.25 s) between the two cards' readings, with a reading that shows no card, and the row's stay two periods of the command's period (the timing
   split's own test); two pieces only. (2) `splitByTiming`, the beat alone: on a regular scan both sides' stays decide as before; near the start or end (fewer than three measured
   stays on one side) the three or more on the other side count when the whole scan's interior stays are regular (MAD 0.12 or less) and their median is within 12% of the period, and
-  1.2 s of unread frames beside the row are allowed (`timingNearEndMaxGapSeconds`); the first and last rows stay out. With no hint only a `mid-swipe` reading cuts, and a pair on the Duo
-  merges. Accepted limits: a swipe that failed (the page did not turn) on a regular scan is indistinguishable from a twin on both paths, and a notification-centre or menu peek
+  1.2 s of unread frames beside the row are allowed (`timingNearEndMaxGapSeconds`); the first and last rows stay out. With no hint, rule (a) cuts only at a `mid-swipe` reading, which the Duo's layout never produces, so a pair on the Duo merges unless the two-sided timing split catches it. Accepted limits: a swipe that failed (the page did not turn) on a regular scan is indistinguishable from a twin on both paths, and a notification-centre or menu peek
   of about a second fires a tick and leaves the same blank readings, so the tick path judges it by the beat, not the readings. The paced log's pair is at the edge: its stay is
   2.90 s against a lower bound of 2.88 s (two periods of 1.6 s less 0.2 of a period), and `timingNearEndMaxGapSeconds` is fitted to that one recording. Measured on the three
-  logs: card-to-card gap 1.20 s (stay 3.30 s) and 1.00 s (stay 3.40 s) on the two ticked logs; the paced log has no tick in its gap. Tests: `DuoTwinTests`.
+  logs: card-to-card gap 1.20 s (stay 3.30 s) and 1.00 s (stay 3.40 s) on the two ticked logs (the 1.20 s is 0.05 s under the 1.25 s cap, also at the edge: a slower swipe between identical neighbours is not cut and the pair merges); the paced log has no tick in its gap. Tests: `DuoTwinTests`.
 - A merged row is NOT always flagged. `long-stay` needs a span of 2.4 s: two identical Pokemon at a 1.2 s pace merge into
   about 2.0 to 2.2 s and carry no flag at all; at a 2.1 s pace the row is flagged.
 - A swipe tick can split one Pokemon in two when readings were dropped (the iPad's leader animation): the fragments

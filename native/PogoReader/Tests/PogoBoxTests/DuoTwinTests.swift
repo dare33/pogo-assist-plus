@@ -67,6 +67,12 @@ final class DuoTwinTests: XCTestCase {
         XCTAssertEqual(twinSplits(try apply("duo-yveltal-ticked", paging: PagingHint(pagedByCommand: true, expectedPeriod: 1.1))), 0, "three periods")
     }
 
+    /// A hint with a zero period (malformed) is not a period: nothing is split by a tick and nothing traps.
+    func testAZeroPeriodIsNoPeriod() throws {
+        XCTAssertEqual(twinSplits(try apply("duo-yveltal-ticked", paging: PagingHint(pagedByCommand: true, expectedPeriod: 0))), 0)
+        XCTAssertNil(Refine.periodsFit(stay: 3.2, period: 0, join: 0.8))
+    }
+
     func testATickAtTheNewCardsFirstReadingCuts() throws {
         let loaded = try ReplayReadings.load(url: Fixture.url("duo-twins/duo-yveltal-ticked.replay.jsonl"))
         let t1 = try XCTUnwrap(loaded.readings.first { $0.name == "Yveltal" && $0.hp != nil && ($0.time ?? 0) > 40.9 }?.time)
