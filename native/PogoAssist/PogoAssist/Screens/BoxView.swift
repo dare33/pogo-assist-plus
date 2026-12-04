@@ -138,8 +138,12 @@ struct BoxView: View {
         }
         .task(id: insightKey) { buildsByEntry = readyAdvice.map { Dictionary(grouping: $0.builds, by: \.entryId) } ?? [:] }
         .task(id: SectionKey(query: query, chip: chip, sort: sort, version: store.version, insightVersion: store.insightVersion, pogoAssist: pogoAssist)) { await recompute() }
-        // The choice does not outlive its box: another account, a Pokémon deleted or gone after a scan or an import, or a layout that is no longer wide.
-        .onChange(of: wideLayout) { _, _ in reconcileSplit() }
+        // The choice does not outlive its box: another account, or a Pokémon deleted or gone after a scan or an import. It does outlive a fold: it is kept while narrow.
+        .onChange(of: wideLayout) { _, wide in
+            reconcileSplit()
+            // Unfolding with a copies list kept from before puts it back over the list: typing begun on the folded list ends, as it does when "See all" is tapped.
+            if wide, split.copies != nil { searching = false }
+        }
         .onChange(of: model.snapshot?.seq) { _, _ in reconcileSplit() }
         .onChange(of: model.account) { _, _ in split.accountChanged() }
         .onChange(of: store.version) { _, _ in

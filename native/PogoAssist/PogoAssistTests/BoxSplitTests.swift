@@ -59,8 +59,9 @@ final class BoxSplitTests: XCTestCase {
         XCTAssertNil(s.chosen, "deleted, or not in the box after a scan or an import")
     }
 
-    func testTheChoiceAndTheCopiesListAreKeptWhileTheLayoutIsNarrow() {
-        // The view calls reconcile on a fold too, with the copy still in the box: nothing is dropped, so the split comes back as it was.
+    func testReconcileKeepsAChoiceAndACopiesListWhoseCopyIsStillInTheBox() {
+        // The state has no notion of the layout: a fold reaches it only as a reconcile, which drops nothing while the copy is in the box. That the view keeps the list's
+        // place and hides the split while narrow is in `BoxView` and is not pinned by a test (no test can change the window's width).
         var s = BoxSplitState()
         let route = SpeciesRoute(title: "Moltres", query: .none, chip: .all)
         s.openCopies(route)
@@ -72,7 +73,8 @@ final class BoxSplitTests: XCTestCase {
         XCTAssertEqual(s.chosenId, "a")
     }
 
-    func testACopyDeletedWhileNarrowIsDroppedButTheCopiesListStays() {
+    func testADeletedCopyIsDroppedButTheCopiesListStays() {
+        // The copies list closes itself when it has no copies left (`SpeciesListView`), also when it is put back empty after a fold; the state does not decide that.
         var s = BoxSplitState()
         s.openCopies(SpeciesRoute(title: "Moltres", query: .none, chip: .all))
         s.choose(CopyRoute(id: "a", league: nil))

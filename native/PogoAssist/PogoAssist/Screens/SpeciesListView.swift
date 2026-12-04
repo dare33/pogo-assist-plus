@@ -92,6 +92,8 @@ struct SpeciesListView: View {
         .hidesTabBar(pane == nil)   // in the split the floating bar stays: this is not a pushed screen
         .confirmDelete($deleting)
         .onChange(of: ms.isEmpty) { _, empty in if empty { if let pane { pane.closeCopies() } else { dismiss() } } }
+        // In the split this list can be put back after a fold, with its copies deleted meanwhile: it then starts empty, which the change above never sees.
+        .onAppear { if ms.isEmpty, let pane { pane.closeCopies() } }
         // A copy deleted from the page beside the list (the split) must not stay picked: "1 selected" and an Export of nothing.
         .onChange(of: ids) { _, now in picked = Self.surviving(picked, members: now) }
         .paneEscape(pane.map { p in { p.closeCopies() } })
