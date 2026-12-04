@@ -498,11 +498,16 @@ reader sees one frame in four and 21 Pokemon on screen for 1.2 s each are never 
 - On the 9:16 layout (the Duo) a card whose CP a tall sprite covers is not tried by the teal or fainted search (they need a centred CP, so that a screen that
   is not a card gets the reading it always had).
 - A fainted card in the 9:16 layout is found by `findFaintBar` on a best-effort basis: its track is only 9 to 12 under the card (and 4 under the row below it) on
-  the one recording it was measured on, with the thresholds at those minima (`faintSide` 5 loses all ten such frames, `faintDarker` 9 loses one), so it may read on some frames of a
-  card and not others. It sits behind the HP-text guard and the 9:16 gate.
+  the one recording it was measured on, with the thresholds at those minima (`faintSide` 5 loses all ten such frames, `faintDarker` 9 loses one), and on the broadcast (the game in
+  884 of 1080 pixels) the track is lost in the noise on most frames. So the last 9:16 search, `findPredictedHpBar`, does not look for the track: with the CP centred and nothing
+  else found it places the bar where the layout puts it (54.9% of the content height down, or 57.8% on a Lucky card, chosen by which of the two HP-text bands holds text) and
+  trusts it only when the HP text under it parses, the CP text sits where a card's does (top edge 6.5 to 9% of the content height, bottom edge 9.2 to 11%) and the HP line is one line of text (2 to 24 edge crossings a row; an app's dark-mode setup page, reached by the dark-backdrop retry, was placed a bar before those two guards). On the folded recording a fainted Lucky Dragonite (5 frames) read on 1 frame at 1080 wide before and on all 5 after; the
+  other frames of the recording read the same. Known limits of that fallback: it places a bar on ANY centred 9:16 card with an "N / M HP" line where nothing else found one
+  (by construction a damaged card with a yellow or red bar is placed too, see below; no such card is in the recording, so that is untested, and so is any card whose bar the other searches missed), and it depends on the card sitting at the two
+  measured heights (one device, one recording; the broadcast's own geometry confirms the 884 x 1570 content, nothing else about other Duo layouts). It has not run on a device.
 - A damaged card in the 9:16 layout whose bar is yellow or red (roughly 20 to 50% HP and below) gets no bar from any search and comes out as "name not read":
   the damaged-bar search samples the card at 6 to 18% and 82 to 94% of the width, where the appraisal stamp and the team leader sit in this layout, and the
-  green search no longer sees the bar once it is not green. Not fixed.
+  green search no longer sees the bar once it is not green. Not fixed by a search; `findPredictedHpBar` should now place the bar there by position (untested: the recording has no such card).
 - Nothing about the 9:16 layout has run on a device.
 - A damaged HP bar shorter than a row of green type icons can lose to the icons, as in the JS reader; the looser green
   test (margins 10 and 16, needed for the iPad's muted bar through 4:2:0) may make it more likely. Untested.

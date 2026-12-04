@@ -107,7 +107,7 @@ public struct SyntheticScreen {
         case lucky
         /// An ordinary card with no bar at all and green lettering where a Lucky card has it: nothing there is the bar.
         case letteringOnly
-        /// An ordinary card with no bar and no lettering (the realistic card background alone).
+        /// An ordinary card with no bar, no lettering and no HP line (the realistic card background alone: nothing for any bar search to place, and nothing under the place `findPredictedHpBar` looks at).
         case noBar
     }
 
@@ -197,7 +197,7 @@ public struct SyntheticScreen {
             }
             for y in Int((0.40 * H).rounded())..<Int(H) { rect(cardColour(CGFloat(y)), 0.02 * W, CGFloat(y), 0.95 * W, 1) }
             let white = CGColor(red: 1, green: 1, blue: 1, alpha: 1), ink = CGColor(red: 0.12, green: 0.30, blue: 0.34, alpha: 1)
-            text("CP\(s.cp)", size: 0.035 * H, centreX: 0.46 * W, baseline: 0.06 * H + 0.026 * H, colour: white)
+            text("CP\(s.cp)", size: 0.035 * H, centreX: 0.46 * W, baseline: 0.10 * H, colour: white)   // the real CP text: top edge 7.0 to 8.4% of the content height, bottom edge 9.5 to 10.5% (`findPredictedHpBar` checks both)
             let barTop = CGFloat(nineSixteenBarRows(variant, height: h).y0)
             text(s.name, size: 0.03 * H, centreX: 0.5 * W, baseline: barTop - (lucky ? 0.036 : 0.016) * H - (lucky ? 0.0285 : 0) * H, colour: ink)
             if lucky || variant == .letteringOnly {
@@ -221,7 +221,7 @@ public struct SyntheticScreen {
                     rect(look.colour ?? (lucky ? nineSixteenLuckyBar : nineSixteenBar), 0.25 * W, barTop, barW * CGFloat(look.fill), 0.0075 * H)
                 }
             }
-            text("\(look.fainted ? 0 : s.hp) / \(s.hp) HP", size: 0.018 * H, centreX: 0.5 * W, baseline: barTop + 0.0075 * H + 0.026 * H, colour: ink)   // the real HP line sits about 0.02 of the height under the bar's top
+            if variant != .noBar { text("\(look.fainted ? 0 : s.hp) / \(s.hp) HP", size: 0.018 * H, centreX: 0.5 * W, baseline: barTop + 0.0075 * H + 0.026 * H, colour: ink) }   // the real HP line sits about 0.02 of the height under the bar's top
             if !lucky && look.stamp { rect((250, 190, 110), 0, 0.50 * H, 0.23 * W, 0.155 * H) }   // an ordinary card's stamp, left of the bar (measured 0.01 to 0.23 across, 0.50 to 0.655 down)
             if lucky {
                 rect((250, 190, 110), 0, barTop - 0.04 * H, 0.27 * W, 0.12 * H)      // the appraisal stamp over the bar's left end
