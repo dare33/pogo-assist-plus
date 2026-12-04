@@ -302,6 +302,18 @@ final class NineSixteenTests: XCTestCase {
         XCTAssertNil(findPredictedHpBar(page, rect, cp: cp))
     }
 
+    /// A barless card that DOES have an HP line: the teal and faint searches place nothing on it (they look at pixels, and there is no bar), whatever the text under it; only the predicted bar,
+    /// which looks at where the line is, does. Pins the two searches that the `.noBar` drawer's missing HP line no longer exercises.
+    func testABarlessCardWithAnHpLineGetsNoBarFromTheTealOrFaintSearch() throws {
+        for stripe in [false, true] {
+            let img = frame(.noBar, look: .init(stripe: stripe, hpLine: true))
+            let rect = contentRect(img)
+            XCTAssertNil(findTealHpBar(img, rect), "stripe \(stripe)")
+            XCTAssertNil(findFaintBar(img, rect), "stripe \(stripe)")
+            XCTAssertNotNil(findPredictedHpBar(img, rect, cp: try XCTUnwrap(findCpText(img, rect))), "the HP line is what the predicted bar goes by")
+        }
+    }
+
     /// A bar that is found is never replaced by the predicted one: the teal and the faint searches come first.
     func testAFoundBarIsNotReplacedByThePredictedOne() throws {
         let teal = frame(.lucky)

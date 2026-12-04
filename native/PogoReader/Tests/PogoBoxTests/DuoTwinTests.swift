@@ -27,25 +27,75 @@ final class DuoTwinTests: XCTestCase {
         }
     }
 
-    /// Without the paging hint the ticked logs still split (a tick, a short gap and blank readings are the evidence); the paced log has too
-    /// few ticks for that and is split by its beat alone.
-    func testTickedLogsSplitWithoutAHint() throws {
-        for name in ["duo-yveltal-ticked", "duo-yveltal-ticked-fine"] {
+    /// The pair's card-to-card gap and stay in each log (measured: gap 1.20, 1.00 s; stay 3.30, 3.40 s; the paced log has no tick and goes by its beat), against the command's 1.6 s period.
+    func testTheYveltalPairsGapAndStay() throws {
+        for (name, gap, stay) in [("duo-yveltal-ticked", 1.2, 3.3), ("duo-yveltal-ticked-fine", 1.0, 3.4)] {
             let loaded = try ReplayReadings.load(url: Fixture.url("duo-twins/\(name).replay.jsonl"))
             let base = try sharedEngine.finish(readings: loaded.readings)
-            let r = try Refine.apply(to: base, readings: loaded.readings, ticks: loaded.ticks, engine: sharedEngine)
-            XCTAssertTrue(r.changes.contains { $0.kind == .twinSplit && $0.detail.hasPrefix("Yveltal CP 2638") }, name)
+            let spans = ScanPace.spans(of: base.rows).compactMap { $0 }
+            let i = try XCTUnwrap(base.rows.firstIndex { $0.display == "Yveltal" && $0.cp == 2638 })
+            let times = base.rows[i].frames.compactMap(\.time).sorted()
+            XCTAssertEqual(zip(times, times.dropFirst()).map { $1 - $0 }.max() ?? 0, gap, accuracy: 0.02, name)   // between the two cards' own readings
+            XCTAssertEqual(try XCTUnwrap(ScanPace.stays(spans: spans)[i]), stay, accuracy: 0.02, name)
         }
     }
 
-    // MARK: the evidence for a cut
+    // MARK: the evidence for a cut (a tick in a short gap with blank readings needs the command's beat as well)
 
-    private func apply(_ name: String, ticks keep: Bool = true, edit: (inout [FrameReading]) -> Void = { _ in }) throws -> Refine.Refined {
+    private func apply(_ name: String, ticks keep: Bool = true, paging: PagingHint? = nil, mapTicks edit: ([Double]) -> [Double] = { $0 }, readings change: (inout [FrameReading]) -> Void = { _ in }) throws -> Refine.Refined {
         let loaded = try ReplayReadings.load(url: Fixture.url("duo-twins/\(name).replay.jsonl"))
         var readings = loaded.readings
-        edit(&readings)
+        change(&readings)
         let base = try sharedEngine.finish(readings: readings)
-        return try Refine.apply(to: base, readings: readings, ticks: keep ? loaded.ticks : [], engine: sharedEngine)
+        return try Refine.apply(to: base, readings: readings, ticks: keep ? edit(loaded.ticks) : [], engine: sharedEngine, paging: paging)
+    }
+
+    private func twinSplits(_ r: Refine.Refined) -> Int { r.changes.filter { $0.kind == .twinSplit }.count }
+
+    func testTickedLogsSplitWithTheHintOnly() throws {
+        for name in ["duo-yveltal-ticked", "duo-yveltal-ticked-fine"] {
+            XCTAssertEqual(twinSplits(try apply(name, paging: hint)), 1, name)
+            XCTAssertEqual(twinSplits(try apply(name)), 0, "\(name): no hint, only a mid-swipe reading cuts")
+            XCTAssertEqual(twinSplits(try apply(name, paging: PagingHint(pagedByCommand: false))), 0, name)
+            XCTAssertEqual(twinSplits(try apply(name, paging: PagingHint())), 0, "\(name): no period")
+        }
+    }
+
+    func testARowOfOnePeriodIsNotSplitByATick() throws {
+        // the same stay judged against a period it is one of (3.3 s): a peek, not a pair
+        XCTAssertEqual(twinSplits(try apply("duo-yveltal-ticked", paging: PagingHint(pagedByCommand: true, expectedPeriod: 3.3))), 0)
+        XCTAssertEqual(twinSplits(try apply("duo-yveltal-ticked", paging: PagingHint(pagedByCommand: true, expectedPeriod: 1.1))), 0, "three periods")
+    }
+
+    func testATickAtTheNewCardsFirstReadingCuts() throws {
+        let loaded = try ReplayReadings.load(url: Fixture.url("duo-twins/duo-yveltal-ticked.replay.jsonl"))
+        let t1 = try XCTUnwrap(loaded.readings.first { $0.name == "Yveltal" && $0.hp != nil && ($0.time ?? 0) > 40.9 }?.time)
+        let r = try apply("duo-yveltal-ticked", paging: hint, mapTicks: { $0.map { abs($0 - 40.82) < 0.05 ? t1 : $0 } })
+        XCTAssertEqual(twinSplits(r), 1, "a tick stamped at the new card's first reading is in the gap, as LiveGrouper takes it")
+        // and a tick stamped at the last card reading before the gap (the row's frame at 39.8 s) is not in it
+        let early = try apply("duo-yveltal-ticked", paging: hint, mapTicks: { $0.map { abs($0 - 40.82) < 0.05 ? 39.82 : $0 } })
+        XCTAssertEqual(twinSplits(early), 0)
+    }
+
+    func testAGapLongerThanASwipeWithTwoBlanksIsNotACut() throws {
+        // the two card readings after the tick are taken away: the gap is 1.6 s with the same two blank readings
+        let r = try apply("duo-yveltal-ticked", paging: hint, readings: { readings in readings.removeAll { ($0.time ?? 0) > 41.0 && ($0.time ?? 0) < 41.5 } })
+        XCTAssertEqual(twinSplits(r), 0, "\(r.changes)")
+    }
+
+    /// A notification centre or menu opened for about a second fires its own tick and leaves blank readings, on a Pokemon that stayed one period. The labelled
+    /// clips carry no tick, so one is put in the middle of each gap, with a hint of the clip's own pace.
+    func testAPeekWithATickIsNotACut() throws {
+        for (name, tickAt) in [("chansey-notifications", 791.6), ("axew-menu", 613.8), ("lapras-menu", 642.4), ("zamazenta-menu", 34.8)] {
+            let loaded = try ReplayReadings.load(url: Fixture.url("twins/\(name).json"))
+            let base = try sharedEngine.finish(readings: loaded.readings)
+            let live = GrouperDiff.liveRows(readings: loaded.readings, ticks: [tickAt], species: try? SpeciesTable.bundled())
+            XCTAssertGreaterThan(live.count, Set(live.compactMap(\.name)).count, "\(name): the tick must make LiveGrouper cut the Pokemon in two, or this tests nothing")
+            for period in [1.0, 2.0] {
+                let r = try Refine.apply(to: base, readings: loaded.readings, ticks: [tickAt], engine: sharedEngine, paging: PagingHint(pagedByCommand: true, expectedPeriod: period))
+                XCTAssertEqual(twinSplits(r), 0, "\(name) at period \(period) (LiveGrouper has \(live.count) rows)")
+            }
+        }
     }
 
     private func blank(_ r: inout FrameReading) {
@@ -54,13 +104,13 @@ final class DuoTwinTests: XCTestCase {
     }
 
     func testNoTickNoCut() throws {
-        let r = try apply("duo-yveltal-ticked", ticks: false)
+        let r = try apply("duo-yveltal-ticked", ticks: false, paging: hint)
         XCTAssertFalse(r.changes.contains { $0.kind == .twinSplit })
     }
 
     func testAMenuBetweenTheTwoIsNotACut() throws {
         // The two Yveltal's card readings between 39.8 and 41.0 s are taken away: five readings with no card (a menu or a notification, not a swipe) over two seconds.
-        let r = try apply("duo-yveltal-ticked") { readings in
+        let r = try apply("duo-yveltal-ticked", paging: hint) { readings in
             for i in readings.indices where (readings[i].time ?? 0) > 40.1 && (readings[i].time ?? 0) < 41.7 && readings[i].name == "Yveltal" { blank(&readings[i]) }
         }
         XCTAssertFalse(r.changes.contains { $0.kind == .twinSplit }, "\(r.changes)")
@@ -68,7 +118,7 @@ final class DuoTwinTests: XCTestCase {
 
     func testNoBlankReadingBetweenIsNotACut() throws {
         // With the unread readings between the twins given a card again (the Pokemon's own name, CP and HP) there is no gap to cut at.
-        let r = try apply("duo-yveltal-ticked") { readings in
+        let r = try apply("duo-yveltal-ticked", paging: hint) { readings in
             let card = readings.first { $0.name == "Yveltal" && $0.cp == 2638 && ($0.time ?? 0) > 39.5 }!
             for i in readings.indices where (readings[i].time ?? 0) > 40.4 && (readings[i].time ?? 0) < 41.0 && readings[i].cp == nil {
                 let (frame, time, flags) = (readings[i].frame, readings[i].time, readings[i].flags)
@@ -116,6 +166,13 @@ final class DuoTwinTests: XCTestCase {
     func testTheFirstAndTheLastRowAreNeverSplit() {
         XCTAssertTrue(Refine.splitByTiming(scan(stays: beat + [1.6, 3.2]), readings: [], paging: command).changes.isEmpty)
         XCTAssertTrue(Refine.splitByTiming(scan(stays: [3.2] + beat + [1.6]), readings: [], paging: command).changes.isEmpty)
+    }
+
+    /// An irregular scan whose left side happens to have the command's median (1.6 s): a swipe that failed on it is not a twin.
+    func testAnIrregularScanIsNotSplitOnItsSideMedianAlone() {
+        let stays = [1.6, 1.0, 2.2, 1.6, 2.2, 1.0, 1.6, 3.2, 1.6]
+        XCTAssertEqual(ScanPace.median(Array(stays[1...6])), 1.6)
+        XCTAssertTrue(Refine.splitByTiming(scan(stays: stays), readings: [], paging: command).changes.isEmpty)
     }
 
     func testTheOneSidedBeatMustMatchThePeriod() {

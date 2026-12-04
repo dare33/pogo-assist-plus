@@ -478,10 +478,15 @@ reader sees one frame in four and 21 Pokemon on screen for 1.2 s each are never 
   signature and the separator frames both miss swipes), and also when a tick DID see it but the card readings that bracket
   the swipe are only 0.4 s apart (the old card still readable on the first changed frame, one blank, the new card on the
   third): that is shorter than the 0.55 s the tick rule needs, and a test documents it (`testKnownLimit...`).
-- On the Duo, identical neighbours are separated by a tick in a short gap with a few blank readings (see `Refine` above) or, for a pair near the start or end of a
-  scan paged by command, by the beat (`splitByTiming` judges a row with fewer than three measured stays on one side by the other side's median alone when it is
-  within 12% of the command's period, and allows 1.2 s of unread frames beside the row, `timingNearEndMaxGapSeconds`; the first and last rows stay out). A pair
-  with no tick (hand paging, or a paced scan whose ticks were missed) in the middle of the scan still merges. Tests: `DuoTwinTests` (three live scans with two identical Yveltal).
+- On the Duo, identical neighbours are separated two ways, both only under a paging hint (a scan paged by command). (1) `Refine` rule (a): a tick in a gap of at most
+  `Refine.swipeGapMaxSeconds` (1.25 s) between the two cards' readings, with a reading that shows no card, and the row's stay two periods of the command's period (the timing
+  split's own test); two pieces only. (2) `splitByTiming`, the beat alone: on a regular scan both sides' stays decide as before; near the start or end (fewer than three measured
+  stays on one side) the three or more on the other side count when the whole scan's interior stays are regular (MAD 0.12 or less) and their median is within 12% of the period, and
+  1.2 s of unread frames beside the row are allowed (`timingNearEndMaxGapSeconds`); the first and last rows stay out. With no hint only a `mid-swipe` reading cuts, and a pair on the Duo
+  merges. Accepted limits: a swipe that failed (the page did not turn) on a regular scan is indistinguishable from a twin on both paths, and a notification-centre or menu peek
+  of about a second fires a tick and leaves the same blank readings, so the tick path judges it by the beat, not the readings. The paced log's pair is at the edge: its stay is
+  2.90 s against a lower bound of 2.88 s (two periods of 1.6 s less 0.2 of a period), and `timingNearEndMaxGapSeconds` is fitted to that one recording. Measured on the three
+  logs: card-to-card gap 1.20 s (stay 3.30 s) and 1.00 s (stay 3.40 s) on the two ticked logs; the paced log has no tick in its gap. Tests: `DuoTwinTests`.
 - A merged row is NOT always flagged. `long-stay` needs a span of 2.4 s: two identical Pokemon at a 1.2 s pace merge into
   about 2.0 to 2.2 s and carry no flag at all; at a 2.1 s pace the row is flagged.
 - A swipe tick can split one Pokemon in two when readings were dropped (the iPad's leader animation): the fragments
@@ -571,17 +576,16 @@ interpreter).
 - `Refine` is a separate Swift post-pass over the JavaScript result (`CoreEngine.finish` itself stays a pure
   pass-through), reconciled with `LiveGrouper` run over the same readings and ticks. The JavaScript rows are the base for
   every value. Twin: one JavaScript row that spans two or more consecutive `LiveGrouper` rows of the same name, HP, bars and
-  related CP is cut only where card readings are 0.55 s or more apart AND a reading in the gap is flagged `mid-swipe`, or (the
-  Duo's 9:16 layout, where a sliding card reads as no CP and no bar, never `mid-swipe`) a swipe tick lies in the gap with one or two readings
-  that carry neither a CP nor an HP, or more of them in a gap of 1.25 s or less (`Refine.swipeGapMaxSeconds`; the blank frames are read faster than card
-  frames, so a swipe can leave three) (labelled real clips show that ticks and separator frames alone also fire on the menu, the notification centre and a
-  covered CP; see `TwinSplitTests`); a disagreement in HP, bars or CP is recorded in `disagreements`. Hidden CP: a
+  related CP is cut only where card readings are 0.55 s or more apart AND a reading in the gap is flagged `mid-swipe`, or, for a pair under a paging hint (the
+  Duo's 9:16 layout, where a sliding card reads as no CP and no bar, never `mid-swipe`), a swipe tick in a gap of at most 1.25 s with a reading that shows no card and a
+  row that stayed two periods of the command's period (`Refine.tickEvidence`). Labelled real clips show that a tick and blank readings alone also occur on a notification
+  centre (the clips carry no tick on a menu, but one opened for a second would leave the same blanks) and on a covered CP; see `TwinSplitTests`. A disagreement in HP, bars or CP is recorded in `disagreements`. Hidden CP: a
   `cp-not-read` entry with one possible CP becomes a row (`cp-computed:<cp>`) when `LiveGrouper` computed or recovered
   that CP for the stretch; it is dropped as a duplicate only when the row beside it is the same Pokemon with equal settled
   bars and there is no swipe evidence between them, and that row then carries the flag `absorbed-unread`. Readings with no
   frame labels are labelled by position (and the JavaScript is re-run). `Refine.applyTickOnly` is the first, tick-only version.
   A last step, `Refine.splitByTiming`, splits a row that stayed exactly two periods of a steady beat (a tap leaves no `mid-swipe`; a
-  fast swipe can hide in dropped frames): the later row gets `same-as-previous split-by-timing`. It needs a regular beat on both sides,
+  fast swipe can hide in dropped frames): the later row gets `same-as-previous split-by-timing`. It needs a regular beat on both sides (or, near the scan's start or end with a hint, three stays on one side and a regular whole scan on the period),
   at most two unreadable frames inside the stay, and pairs only; with no `PagingHint` it also needs the whole scan to be steady
   (`ScanPace.regularity` 0.07 or less) and a period of 1.0 s or more. A hint with `pagedByCommand: false` turns it off. `ScanPace.measure`
   gives the measured median period, regularity and periods observed for the app to show. `pogo-rows` prints the pace and takes
