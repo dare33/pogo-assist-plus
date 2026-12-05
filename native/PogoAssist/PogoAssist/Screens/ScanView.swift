@@ -345,7 +345,9 @@ struct ScanView: View {
             if byHand {
                 step("5", Text("Back in the game, swipe from one Pokémon to the next yourself."), small: "The scan does not end by itself: stop the broadcast from the red bar when the last one has been read.")
             } else {
-                step("5", Text("Back in the game, say ") + Text("\"\(words.spoken)\"").bold().foregroundStyle(accent.ink) + Text("."))
+                // Voice Control keeps listening while a command plays: speech it hears (a film, music, people talking) cancels the next batch of swipes and the scan ends early (Greg's Duo, 5 Dec 2026).
+                step("5", Text("Back in the game, say ") + Text("\"\(words.spoken)\"").bold().foregroundStyle(accent.ink) + Text("."),
+                     small: "Scan somewhere quiet. Voice Control keeps listening, and voices from a TV, music or people talking can stop the scan early.")
             }
             step("6", Text(model.scanPass.map(PassWording.lastStep) ?? "When the scan ends, come back to Pogo Assist to meet your new Pokémon or export your collection."))
                 .accessibilityIdentifier("scan-step-6")
