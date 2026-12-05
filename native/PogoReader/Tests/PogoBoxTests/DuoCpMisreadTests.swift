@@ -199,50 +199,51 @@ final class DuoCpMisreadTests: XCTestCase {
         XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
     }
 
-    /// B's tail digits: only an unparsed CP text of the row's OWN frames, and only a run of two or more digits that ends the text. In scan d the two unparsed readings of Rayquaza ("CP4.262" and "CP426ą") are
-    /// not frames of its row, so B leaves it (rule C works it out from "4282"); with "CP4.262" among the row's frames the digits {4}{2}{8,6}{2} make 4262; with "CP426ą" there is no tail to read.
-    func testBUsesTheTailDigitsOfAnUnparsedTextOfTheRowsOwnFramesOnly() throws {
-        let loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/duo-scan-d.replay.jsonl"))
-        let base = try sharedEngine.finish(readings: loaded.readings)
-        let at = try XCTUnwrap(base.rows.firstIndex { $0.display == "Rayquaza" })
-        func run(_ add: [FrameReading]) -> ScanRow {
-            var scan = base
-            for r in add { scan.rows[at].frames.append(FrameLabel(frame: r.frame, time: r.time, cp: r.cp, cpText: r.cpText, name: r.name)) }
-            return Refine.digitConsensus(scan, readings: loaded.readings, ticks: loaded.ticks, engine: sharedEngine, gameMaster: gm).scan.rows[at]
-        }
-        let dotted = try XCTUnwrap(loaded.readings.first { $0.cpText == "CP4.262" }), garbled = try XCTUnwrap(loaded.readings.first { $0.cpText == "CP426ą" })
-        XCTAssertEqual(base.rows[at].cp, 4282)
-        let alone = run([])
-        XCTAssertEqual(alone.cp, 4282, "the unparsed readings beside the row are other frames: not used by B")
-        XCTAssertFalse(alone.flags.contains { $0.hasPrefix("cp-recovered") })
-        let garble = run([garbled])
-        XCTAssertEqual(garble.cp, 4282, "its digits do not end the text: no tail")
-        let with = run([dotted])
-        XCTAssertEqual(with.cp, 4262); XCTAssertEqual(with.solveStatus, "exact")
-        XCTAssertTrue(with.flags.contains("cp-recovered:4262-from-4282") && with.flags.contains("cp-inferred:4262-from-4282"), "\(with.flags)")
+    /// Bulbasaur (bars 0/5/0, HP 106) read 4003 and then 97 (true 997): the swap 4003 -> 1003 fits, but "97" is not the tail of 1003, so the full-length read is not what the short one belongs to. Unchanged
+    /// (on the commit before this fold it came out 1003).
+    func testAFullLengthReadWhoseSwapDoesNotEndInTheShortReadChangesNothing() throws {
+        let (base, out) = try refineEdited("synthetic-short-read-disagrees-with-tail") { _ in }
+        let o = try XCTUnwrap(out.scan.rows.first), b = try XCTUnwrap(base.rows.first)
+        XCTAssertEqual(b.cp, 97); XCTAssertTrue(b.flags.contains("no-level-fits"))
+        XCTAssertEqual(o.cp, 97); XCTAssertTrue(o.flags.contains("no-level-fits"), "\(o.flags)")
+        XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
     }
 
-    func testTheTailDigitsOfAnUnparsedCpText() {
-        let texts = ["CP4.262", "CP426ą", "CP2^65", "CP 62 ", "CP062", "CP12345", "CP7", "CP4 8", "CP4.262", "4262"]
-        var readings = [FrameReading](), frames = [FrameLabel]()
-        for (i, t) in texts.enumerated() {
-            var r = FrameReading(frame: "t\(i)", time: Double(i)); r.cpText = t
-            readings.append(r); frames.append(FrameLabel(frame: "t\(i)", time: Double(i)))
+    /// A three-digit full read beside a two-digit short read is not C's full-length start (three-digit rows measured 1.09% wrong and nothing real asks for them): the Dragonite of scan d with its "CP2165"
+    /// shortened to "CP165" beside "55" is left as the solver had it.
+    func testAThreeDigitFullReadIsLeftAloneByTheFullLengthStart() throws {
+        let (base, out) = try refineEdited("duo-scan-d") { rs in
+            for i in rs.indices where rs[i].hp?.max == 147 && rs[i].cpText == "CP2165" { rs[i].cp = 165; rs[i].cpText = "CP165"; rs[i].cpReads = [165] }
         }
-        readings[9].cp = 4262; readings[9].cpReads = [4262]   // a reading that parsed has its CP: no tail
-        var index = [String: Int]()
-        for (i, r) in readings.enumerated() { index[r.frame!] = i }
-        let row = try! XCTUnwrap(sharedEngine.finish(readings: sampleReadings()).rows.first)
-        var r = row; r.frames = frames
-        XCTAssertEqual(Refine.ownTailTexts(r, readings: readings, labelIndex: index), [["262"], ["65"], ["62"], ["62"], ["262"]],
-                       "CP4.262, CP2^65, CP 62, CP062 (leading 0 dropped), CP4.262; not CP426ą, CP12345 (no CP has five digits), CP7, CP4 8 (one digit) or the parsed one")
+        let b = try XCTUnwrap(base.rows.first { $0.display == "Dragonite" && $0.hp == 147 })
+        XCTAssertTrue(b.flags.contains("no-level-fits"), "\(b.flags)")
+        let direct = Refine.oneSwappedDigit(base, readings: try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/duo-scan-d.replay.jsonl")).readings.map { r in var r = r; if r.hp?.max == 147 && r.cpText == "CP2165" { r.cp = 165; r.cpText = "CP165"; r.cpReads = [165] }; return r }, ticks: [], engine: sharedEngine, gameMaster: gm)
+        let at = try XCTUnwrap(base.rows.firstIndex { $0.display == "Dragonite" && $0.hp == 147 })
+        XCTAssertEqual(direct.scan.rows[at], base.rows[at], "C leaves the row alone")
+        // (D, which runs first, may still work the row out from the stray "CP2^65" beside it: that is D's, not this start's)
+        let o = try XCTUnwrap(out.scan.rows.first { $0.display == "Dragonite" && $0.hp == 147 })
+        XCTAssertFalse(o.flags.contains { $0.hasSuffix("-from-165") }, "\(o.flags)")
     }
 
-    private func sampleReadings() -> [FrameReading] {
-        var f = FrameReading(frame: "s", time: 0)
-        f.cp = 1234; f.cpText = "CP1234"; f.cpReads = [1234]; f.name = "Dragonite"; f.nameText = "Dragonite"; f.nameConfidence = 1; f.nameWeak = false; f.nameAttached = false; f.speciesIds = ["dragonite"]
-        f.hp = HP(current: 100, max: 100); f.hpText = "100 / 100 HP"; f.ivs = IVs(atk: 1, def: 1, hp: 1); f.ivConfidence = 0.9
-        return [f]
+    /// The short read must agree with the tail of the answer, place by place: equal, or a listed misread with the answer's digit the true one.
+    func testTheShortReadMustAgreeWithTheTailOfTheAnswer() {
+        XCTAssertTrue(Refine.shortReadAgrees(55, with: 2665), "tens: 6 read as 5")
+        XCTAssertTrue(Refine.shortReadAgrees(79, with: 2679)); XCTAssertTrue(Refine.shortReadAgrees(59, with: 2659))
+        XCTAssertFalse(Refine.shortReadAgrees(97, with: 1003)); XCTAssertFalse(Refine.shortReadAgrees(991, with: 1002))
+        XCTAssertFalse(Refine.shortReadAgrees(56, with: 2665), "5 read for 6 is listed, but 6 read for 5 is not")
+        XCTAssertFalse(Refine.shortReadAgrees(12345, with: 2665))
+    }
+
+    /// Sandshrew (bars 0/0/15, HP 116) read 4002 and then 991: the row's own CP gives 994 and the full-length read 1002. With the agreement guard 1002 is already refused ("991" is not the tail of 1002), so the
+    /// answer is the row-CP start's 994, as on main (it is not unchanged: main gives 994 too). Two starts that both answer with different CPs are covered at unit level, because the HP and the bars pin one CP
+    /// per species and no real or invented row here has two surviving answers.
+    func testTwoStartsThatAnswerDifferentlyChangeNothing() throws {
+        XCTAssertFalse(Refine.shortReadAgrees(991, with: 1002))
+        let (_, out) = try refineEdited("synthetic-two-starts-differ") { _ in }
+        let o = try XCTUnwrap(out.scan.rows.first)
+        XCTAssertEqual(o.cp, 994); XCTAssertTrue(o.flags.contains("cp-recovered:994-from-991"), "\(o.flags)")
+        XCTAssertNil(Refine.agreedCp([994, 1002])); XCTAssertEqual(Refine.agreedCp([994, 994]), 994)
+        XCTAssertEqual(Refine.agreedCp([1002]), 1002); XCTAssertNil(Refine.agreedCp([]))
     }
 
     /// Rule C with a swipe tick inside the row's readings, called directly on the solver's row of the Dragonite "55" beside "CP2165" (two readings, so a tick can lie inside): the full-length path leaves it. Without the tick it takes 2665.
@@ -301,7 +302,8 @@ final class DuoCpMisreadTests: XCTestCase {
         let bentBars = IVs(atk: min(15, f.ivs.atk + 1), def: f.ivs.def, hp: f.ivs.hp)
         let bent = cpAt(stats, bentBars, f.l1)
         XCTAssertEqual(Refine.exactLevels(stats, cp: fits[0], hp: hp, ivs: f.ivs).count, 1)
-        let readings: [FrameReading] = [bent, fits[0], fits[1]].enumerated().map { i, cp in
+        // the bent read comes LAST: the JavaScript tries equally ranked reads latest first and keeps the first that fits within a notch, so the row is the bent one and the two exact fits are other reads
+        let readings: [FrameReading] = [fits[0], fits[1], bent].enumerated().map { i, cp in
             var r = FrameReading(frame: "t\(i)", time: Double(i) * 0.4)
             r.cp = cp; r.cpText = "CP\(cp)"; r.cpReads = [cp]
             r.name = "Dragonite"; r.nameText = "Dragonite"; r.nameConfidence = 1; r.nameWeak = false; r.nameAttached = false; r.speciesIds = [id]
@@ -309,8 +311,15 @@ final class DuoCpMisreadTests: XCTestCase {
             return r
         }
         let base = try sharedEngine.finish(readings: readings)
+        // the precondition: a row the rules really look at, bent by the solver, with two other reads that both fit the HP and the bars as read
+        let b = try XCTUnwrap(base.rows.first)
+        XCTAssertEqual(base.rows.count, 1); XCTAssertEqual(b.solveStatus, "corrected", "\(b.flags)")
+        XCTAssertTrue(b.flags.contains { $0.hasPrefix("ivs-corrected-from-") }, "\(b.flags)")
+        XCTAssertEqual(b.cp, bent)
+        for cp in fits { XCTAssertFalse(Refine.exactFit(cp, hp: hp, ivs: f.ivs, ids: [id], gameMaster: gm).ids.isEmpty) }
         let out = try Refine.apply(to: base, readings: readings, ticks: [], engine: sharedEngine, paging: nil)
         XCTAssertEqual(out.scan.rows.count, 1)
+        XCTAssertEqual(out.scan.rows[0].cp, bent, "two fitting reads: the choice is not ours")
         // none of rules A to C turned two fitting reads into one choice: the changes list holds no CP step
         XCTAssertTrue(out.changes.filter { $0.kind == .cpChosenByFit || $0.kind == .cpRecovered }.isEmpty, "\(out.changes)")
     }
