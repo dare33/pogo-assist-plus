@@ -6,7 +6,8 @@ extension Refine {
     // exactly as read ahead of one that needs the bars changed or thrown away: `preferFittingRead` (A), `digitConsensus` (B) and `oneSwappedDigit` (C). They run on the finished rows,
     // after `recoverLeadingDigit`, and only on a row the solver bent (`ivs-corrected-from`, `ambiguous-ivs`; C also `no-level-fits`) with settled bars, an HP and a confident name.
     // The shared test, as in `recoverLeadingDigit`: of everything tried, EXACTLY ONE CP gives the row's HP and exactly its bars, at exactly one level (A takes the first fitting
-    // read and tolerates several levels, since it adds no candidate of its own). Every changed row keeps a flag that asks for a check in the game.
+    // read and tolerates several levels, since it adds no candidate of its own). Every changed row gets the flag `cp-inferred:<cp>-from-<old>` (a check: "To check", never a note) next to the flag the JavaScript uses for the same kind of change (`cp-chosen`, `cp-recovered`, which on an exact row are only notes).
+    // A row with a swipe tick inside its readings (`t0 < tick <= t1`) is skipped by A, B and C: the readings on both sides of a tick may be two cards.
 
     /// The digit pairs a CP misread was seen to make in the real scans: (true digit, digit read). 6 read as 5, 1 as 4, 9 as 0, 4 as 1, 3 as 0, 3 as 8.
     static let cpDigitConfusions: Set<[Int]> = [[6, 5], [1, 4], [9, 0], [4, 1], [3, 0], [3, 8]]
@@ -53,18 +54,34 @@ extension Refine {
         return fits.count == 1 ? fits[0] : nil
     }
 
+    /// A swipe tick lies inside the row's readings (`t0 < tick <= t1`, the convention of the grouper): the readings on its two sides may be two cards.
+    private static func tickInside(_ row: ScanRow, _ ticks: [Double]) -> Bool {
+        let times = row.frames.compactMap(\.time)
+        guard let a = times.min(), let b = times.max() else { return false }
+        return ticks.contains { $0 > a && $0 <= b }
+    }
+
+    /// What each reading of the row's frames shows as a CP, as text (one array per reading).
+    private static func frameReadTexts(_ row: ScanRow, readings: [FrameReading], labelIndex: [String: Int]) -> [[String]] {
+        row.frames.compactMap { f in
+            guard let l = f.frame.flatMap({ labelIndex[$0] }) else { return nil }
+            return (readings[l].cpReads ?? readings[l].cp.map { [$0] } ?? []).map(String.init)
+        }
+    }
+
     private static func labelIndex(_ readings: [FrameReading]) -> [String: Int] {
         var out = [String: Int]()
         for (i, r) in readings.enumerated() { if let f = r.frame, out[f] == nil { out[f] = i } }
         return out
     }
 
-    /// The row as the solver would have it with this CP and its bars exactly as read; nil when the solver does not take it exact. The CP flags the earlier steps left are replaced by `flag`.
+    /// The row as the solver would have it with this CP and its bars exactly as read; nil when the solver does not take it exact. The CP flags the earlier steps left are replaced by `flag`, and `cp-inferred` (a check) is added.
     private static func taking(_ cp: Int, ids: [String], into row: ScanRow, read: IVs, flag: String, engine: CoreEngine) -> ScanRow? {
         guard let solved = solvedRow(row, speciesIds: ids, cp: cp, ivs: read, engine: engine) else { return nil }
         var fixed = adopting(solved, into: row, ivsRead: read)
         fixed.flags.removeAll { $0.hasPrefix("cp-chosen-") || $0.hasPrefix("cp-recovered:") }
         fixed.flags.append(flag)
+        fixed.flags.append("cp-inferred:\(cp)-from-\(row.cp)")
         return fixed
     }
 
@@ -77,18 +94,22 @@ extension Refine {
     /// Rule A, `cp-chosen-<fit>-over-<old>`. The JavaScript tries the CP reads in rank order and keeps the first one that fits within a notch of the bars (tier 1), so a read that needs the
     /// bars changed wins over an equally ranked read that fits them exactly (Dragonite 2650 read once and "CP2659" once, bars 15/12/10 and HP 146: 2650 needs 14/12/10, 2659 fits as read).
     /// A bent row (`ivs-corrected-from`, or `ambiguous-ivs` with its bars dropped) with settled bars and an HP is looked at again: when exactly one OTHER read of the row, as long as the
-    /// row's own CP, gives the HP and exactly the bars as read, it is the CP. Two such reads, or none: nothing changes.
-    static func preferFittingRead(_ scan: ScanResult, readings: [FrameReading], engine: CoreEngine, gameMaster: GameMaster?) -> (scan: ScanResult, changes: [(label: String, detail: String)]) {
+    /// row's own CP, gives the HP and exactly the bars as read, and was read at least as many times as the row's CP, it is the CP. Two such reads, or none: nothing changes.
+    static func preferFittingRead(_ scan: ScanResult, readings: [FrameReading], ticks: [Double] = [], engine: CoreEngine, gameMaster: GameMaster?) -> (scan: ScanResult, changes: [(label: String, detail: String)]) {
         guard let gm = gameMaster else { return (scan, []) }
         let index = labelIndex(readings)
         var rows = scan.rows, changes = [(label: String, detail: String)]()
         for (n, row) in rows.enumerated() {
-            guard let (hp, read) = bentInputs(row, allowNoFit: false) else { continue }
+            guard let (hp, read) = bentInputs(row, allowNoFit: false), !tickInside(row, ticks) else { continue }
             let length = String(row.cp).count
             let reads = rowReads(row, readings: readings, labelIndex: index).filter { $0 != row.cp && String($0).count == length }
             let ids = screenIds(row, readings: readings, labelIndex: index).filter { gm.byId[$0]?.baseStats != nil }
             let fits = reads.filter { !exactFit($0, hp: hp, ivs: read, ids: ids, gameMaster: gm).ids.isEmpty }
             guard fits.count == 1, let fit = fits.first else { continue }
+            // The read that fits must have been read at least as often as the CP it replaces: 3639 twice and 3630 once is a misread bar, not a misread CP. At one read each the two cannot be told apart, and the
+            // CP that fits the bars as read is taken.
+            let texts = frameReadTexts(row, readings: readings, labelIndex: index)
+            guard texts.filter({ $0.contains(String(fit)) }).count >= texts.filter({ $0.contains(String(row.cp)) }).count else { continue }
             let found = exactFit(fit, hp: hp, ivs: read, ids: ids, gameMaster: gm)
             guard let fixed = taking(fit, ids: found.ids, into: row, read: read, flag: "cp-chosen-\(fit)-over-\(row.cp)", engine: engine) else { continue }
             rows[n] = fixed
@@ -100,13 +121,13 @@ extension Refine {
 
     /// Rule B, `cp-recovered:<cp>-from-<old>`. No single read fits, but the reads of one Pokémon are misread in different places ("4252", "262" and "1262" for 4262): the digits they offer at
     /// each place, counted from the right (a short read is the tail of the number), make a few candidate CPs. When exactly one of them gives the HP and exactly the read bars at exactly one level it is the CP.
-    /// Needs two different reads of the row. At most `digitConsensusMaxCandidates` candidates are tried.
-    static func digitConsensus(_ scan: ScanResult, readings: [FrameReading], engine: CoreEngine, gameMaster: GameMaster?) -> (scan: ScanResult, changes: [(label: String, detail: String)]) {
+    /// Needs two different reads of the row, and refuses when two readings agree on a digit it would change from the row's CP (as rule C does). At most `digitConsensusMaxCandidates` candidates are tried.
+    static func digitConsensus(_ scan: ScanResult, readings: [FrameReading], ticks: [Double] = [], engine: CoreEngine, gameMaster: GameMaster?) -> (scan: ScanResult, changes: [(label: String, detail: String)]) {
         guard let gm = gameMaster else { return (scan, []) }
         let index = labelIndex(readings)
         var rows = scan.rows, changes = [(label: String, detail: String)]()
         for (n, row) in rows.enumerated() {
-            guard let (hp, read) = bentInputs(row, allowNoFit: false) else { continue }
+            guard let (hp, read) = bentInputs(row, allowNoFit: false), !tickInside(row, ticks) else { continue }
             let reads = rowReads(row, readings: readings, labelIndex: index)
             guard reads.count >= 2, let length = reads.map({ String($0).count }).max(), length >= 3 else { continue }
             var places = [Set<Int>](repeating: [], count: length)
@@ -120,6 +141,7 @@ extension Refine {
             for p in places { candidates = Set(candidates.flatMap { c in p.map { c * 10 + $0 } }) }
             let ids = screenIds(row, readings: readings, labelIndex: index).filter { gm.byId[$0]?.baseStats != nil }
             guard let fit = uniqueFit(candidates, hp: hp, ivs: read, ids: ids, gameMaster: gm), fit.cp != row.cp,
+                  digitSupport(row.cp, changing: fit.cp, in: frameReadTexts(row, readings: readings, labelIndex: index)) < 2,
                   let fixed = taking(fit.cp, ids: fit.ids, into: row, read: read, flag: "cp-recovered:\(fit.cp)-from-\(row.cp)", engine: engine) else { continue }
             rows[n] = fixed
             changes.append((row.frames.first?.frame ?? "", "\(row.display) CP \(row.cp): no reading fits, and the bars \(barsText(read)) had to be changed; the digits the readings (\(reads.map(String.init).joined(separator: ", "))) offer make CP \(fit.cp), the only one that fits the HP \(hp) and the bars as read"))
@@ -139,18 +161,14 @@ extension Refine {
         let index = labelIndex(readings)
         var rows = scan.rows, changes = [(label: String, detail: String)]()
         for (n, row) in rows.enumerated() {
-            guard let (hp, read) = bentInputs(row, allowNoFit: true), row.cp >= 100 else { continue }
+            guard let (hp, read) = bentInputs(row, allowNoFit: true), row.cp >= 100, !tickInside(row, ticks) else { continue }
             let ids = screenIds(row, readings: readings, labelIndex: index).filter { gm.byId[$0]?.baseStats != nil }
             // A row the solver can explain with bars off by at most one notch each (tier 1: `ivs-corrected-from`, or a tier-1 `ambiguous-ivs`) is as likely a misread bar as a misread digit, and a CP that
             // swaps a digit would fit the moved bars by chance in about one case in thirty (`DigitFitMeasureTests`): left to the check. The rule is for a row no such bars explain (Zapdos: 27 sets, none within a notch).
             guard !plainFitsNearby(ids, cp: row.cp, hp: hp, ivs: read, gameMaster: gm) else { continue }
             // What each reading of the Pokémon shows (the row's own frames, and readings with no CP number beside them whose text still holds digits): a digit that two readings agree on is not a misread.
-            var seen = [[String]]()
-            for f in row.frames {
-                guard let l = f.frame.flatMap({ index[$0] }) else { continue }
-                seen.append((readings[l].cpReads ?? readings[l].cp.map { [$0] } ?? []).map(String.init))
-            }
-            seen += strayCpReadTexts(of: row, readings: readings, ticks: ticks, sameBars: false)
+            var seen = frameReadTexts(row, readings: readings, labelIndex: index)
+            seen += strayCpReadTexts(of: row, rows: rows, readings: readings, ticks: ticks, sameBars: false, needsBoundary: false)
             let candidates = swappedDigitCandidates(row.cp, pairsOnly: pairsOnly).filter { digitSupport(row.cp, changing: $0, in: seen) < 2 }
             guard let fit = uniqueFit(candidates, hp: hp, ivs: read, ids: ids, gameMaster: gm),
                   let fixed = taking(fit.cp, ids: fit.ids, into: row, read: read, flag: "cp-recovered:\(fit.cp)-from-\(row.cp)", engine: engine) else { continue }
@@ -161,17 +179,19 @@ extension Refine {
         return (finishedScan(scan, rows: rows), changes)
     }
 
-    /// How many readings show the row's own digit at the place `candidate` changes (counted from the right; a short read covers only the tail). Two readings with the same digit there
+    /// The most readings that show the row's own digit at one place `candidate` changes (counted from the right; a short read covers only the tail). Two readings with the same digit there
     /// are not one misread: Charizard "CP2017" and "017" on its next frame, against a fit at 2047.
     static func digitSupport(_ cp: Int, changing candidate: Int, in readings: [[String]]) -> Int {
         let old = Array(String(cp)), new = Array(String(candidate))
-        guard old.count == new.count, let k = old.indices.first(where: { old[$0] != new[$0] }) else { return 0 }
-        return readings.filter { reads in
-            reads.contains { r in
-                let digits = Array(r), at = k - (old.count - digits.count)
-                return at >= 0 && at < digits.count && digits[at] == old[k]
-            }
-        }.count
+        guard old.count == new.count else { return 0 }
+        return old.indices.filter { old[$0] != new[$0] }.map { k in
+            readings.filter { reads in
+                reads.contains { r in
+                    let digits = Array(r), at = k - (old.count - digits.count)
+                    return at >= 0 && at < digits.count && digits[at] == old[k]
+                }
+            }.count
+        }.max() ?? 0
     }
 
     /// Only the pairs the real scans showed: with any digit a bar misread by two notches gave a unique wrong CP in 16% of the rows rule C looks at, with the pairs in 0.7% (`DigitFitMeasureTests`; the

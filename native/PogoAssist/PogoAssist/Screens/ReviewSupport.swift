@@ -293,7 +293,7 @@ struct ReviewCheckGroup: Identifiable {
             switch self {
             case .lookAlike: return ["split-by-bars"]
             case .ivSets: return ["ambiguous-ivs"]
-            case .cpWorkedOut: return ["cp-computed", "cp-recovered"]
+            case .cpWorkedOut: return ["cp-computed", "cp-recovered", "cp-inferred"]
             case .twins: return ["same-as-previous", "split-by-timing"]
             case .noLevelFits: return ["no-level-fits"]
             case .other: return []

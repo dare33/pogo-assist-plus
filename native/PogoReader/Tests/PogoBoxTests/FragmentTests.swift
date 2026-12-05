@@ -253,8 +253,8 @@ final class FragmentTests: XCTestCase {
     /// Tap 1.0 s (one reading per Pokemon). What it gives today, pinned so a change is seen: the phantom Scyther 2017 and the
     /// duplicate Charizard 2017 are no longer rows (each came from ONE frame, a hidden CP computed from mid-animation bars, and
     /// stays visible in `unmatched`), but two things are still wrong:
-    /// - the Moltres whose CP read only "19" (a PREFIX of the CP; the recovery in the JavaScript only knows tails) was listed as "Moltres 19": the true CP is 1960, now found from the "60" on the
-    ///   frame beside it, the HP and the bars (`recoverLeadingDigit`, two leading digits);
+    /// - the Moltres whose CP read only "19" is listed as "Moltres 19" (the true CP is 1960; a PREFIX of the CP was read, and the
+    ///   recovery in the JavaScript only knows tails);
     /// - the second Staraptor 1986 (HP 139, the identical pair) is missing: the beat at 1.0 s is not regular enough (regularity 0.20)
     ///   for the timing split.
     func testTheOneSecondTapRunPinned() throws {
@@ -263,9 +263,9 @@ final class FragmentTests: XCTestCase {
         XCTAssertEqual(got.count, 50)
         XCTAssertFalse(got.contains("Scyther 2017"))
         XCTAssertEqual(got.filter { $0 == "Charizard 2017" }.count, 1)
-        XCTAssertEqual(Set(Self.tapTruth).subtracting(got), [], "the Moltres whose CP read only \"19\" is 1960: the HP, the bars and \"60\" on the frame beside it (DuoCpMisreadTests, rule D)")
+        XCTAssertEqual(Set(Self.tapTruth).subtracting(got), ["Moltres 1960"])
         XCTAssertEqual(Self.tapTruth.filter { $0 == "Staraptor 1986" }.count - got.filter { $0 == "Staraptor 1986" }.count, 1, "one of the identical pair is missing")
-        XCTAssertFalse(got.contains("Moltres 19"))
+        XCTAssertTrue(got.contains("Moltres 19"))
         XCTAssertEqual(r.scan.unmatched.map { "\($0.name ?? "?") \($0.cpOptions ?? [])" }.sorted(), ["Charizard [2017]", "Scyther [2017]"])
     }
 

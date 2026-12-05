@@ -230,7 +230,8 @@ extension Refine {
             var reads = Set([row.cp])
             for f in row.frames { if let l = f.frame.flatMap({ labelIndex[$0] }) { reads.formUnion(readings[l].cpReads ?? readings[l].cp.map { [$0] } ?? []) } }
             // The same Pokémon's readings whose CP text gave no number (a thumb or a wing over it) still show digits: "CP8/65" beside a lone "55".
-            reads.formUnion(strayCpReads(of: row, readings: readings, ticks: ticks))
+            let own = reads
+            reads.formUnion(strayCpReads(of: row, rows: rows, readings: readings, ticks: ticks))
             // A full-length read among the row's readings means the digit was not lost: the grouper and the JavaScript refuse a recovery when one exists, and so does this.
             guard !reads.contains(where: { $0 >= 1000 }) else { continue }
             var candidates = Set<Int>()
@@ -255,6 +256,10 @@ extension Refine {
             let from = reads.filter { $0 < fits[0].cp && String(fits[0].cp).hasSuffix(String($0)) }.max() ?? row.cp
             var fixed = adopting(solved, into: row, ivsRead: read)
             fixed.flags.append("cp-recovered:\(fits[0].cp)-from-\(from)")
+            // The one-leading-digit recovery from the row's own reads keeps its old standing (a note on an exact row). A CP only the two-leading-digit candidates or a stray read made possible is a check.
+            var oneDigit = Set<Int>()
+            for r in own where r >= 10 && r < 1000 { for d in 1...9 { oneDigit.insert(d * 1000 + r); if r < 100 { oneDigit.insert(d * 100 + r) } } }
+            if !oneDigit.contains(fits[0].cp) { fixed.flags.append("cp-inferred:\(fits[0].cp)-from-\(from)") }
             rows[n] = fixed
             changes.append((row.frames.first?.frame ?? "", "\(row.display) CP \(row.cp): every reading is short; with HP \(hp) and bars \(read.atk)/\(read.def)/\(read.hp) only CP \(fits[0].cp) fits (level \(fits[0].levels[0]))"))
         }
@@ -268,9 +273,9 @@ extension Refine {
     static let strayReadWindowSeconds = fragmentDigitGapSeconds
 
     /// The runs of two or more digits in the CP text of readings that read no CP number, when they are plainly this row's Pokémon: its screen name, its HP and (`sameBars`; `oneSwappedDigit` asks for the HP alone, since the bars of a card's first frames are still animating) its bars exactly, within
-    /// `strayReadWindowSeconds` of the row's readings and outside their span, with no swipe tick between. One array per reading, the runs as text (a leading 0 is kept: "017"). They are extra reads
+    /// `strayReadWindowSeconds` of the row's readings and outside their span, with no swipe tick between it and the row, and (`needsBoundary`) a swipe tick between it and the nearest reading of another row beyond it. One array per reading, the runs as text (a leading 0 is kept: "017"). They are extra reads
     /// for `recoverLeadingDigit` and evidence for `oneSwappedDigit`, never a CP of their own.
-    static func strayCpReadTexts(of row: ScanRow, readings: [FrameReading], ticks: [Double], sameBars: Bool = true) -> [[String]] {
+    static func strayCpReadTexts(of row: ScanRow, rows: [ScanRow], readings: [FrameReading], ticks: [Double], sameBars: Bool = true, needsBoundary: Bool = true) -> [[String]] {
         let times = row.frames.compactMap(\.time)
         guard let first = times.min(), let last = times.max(), times.count == row.frames.count, let hp = row.hp, let read = row.ivsRead else { return [] }
         var out = [[String]]()
@@ -280,6 +285,18 @@ extension Refine {
             if t >= first && t <= last { continue }   // inside the row's own span: a reading of another card cannot be told from this one's
             let (lo, hi) = t < first ? (t, first) : (last, t)
             guard !ticks.contains(where: { $0 > lo && $0 <= hi }) else { continue }
+            // Positive evidence that the reading is this card's and not the next card's sliding in: a swipe tick lies between it and the nearest reading of another row on its far side. With no such row
+            // (the end or the start of the scan) or no tick, it is not used.
+            if needsBoundary {
+                let others = rows.filter { $0.index != row.index }
+                let far: (lo: Double, hi: Double)?
+                if t > last {
+                    far = others.compactMap { $0.frames.compactMap(\.time).min() }.filter { $0 > last }.min().map { (t, $0) }
+                } else {
+                    far = others.compactMap { $0.frames.compactMap(\.time).max() }.filter { $0 < first }.max().map { ($0, t) }
+                }
+                guard let far, ticks.contains(where: { $0 > far.lo && $0 <= far.hi }) else { continue }
+            }
             var runs = [String](), run = ""
             for ch in r.cpText + " " {
                 if ch.isASCII, ch.isNumber { run.append(ch); continue }
@@ -291,7 +308,7 @@ extension Refine {
         return out
     }
 
-    static func strayCpReads(of row: ScanRow, readings: [FrameReading], ticks: [Double]) -> [Int] {
-        strayCpReadTexts(of: row, readings: readings, ticks: ticks).flatMap { $0.compactMap { Int($0) } }
+    static func strayCpReads(of row: ScanRow, rows: [ScanRow], readings: [FrameReading], ticks: [Double]) -> [Int] {
+        strayCpReadTexts(of: row, rows: rows, readings: readings, ticks: ticks).flatMap { $0.compactMap { Int($0) } }
     }
 }

@@ -96,8 +96,8 @@ public func crop(_ img: RGBAImage, _ r: PixelRect) -> RGBAImage {
 
 /// The CP crop as Vision is given it: black ink on white where `mask` holds, white elsewhere, for a CP drawn in a colour (the Mega pink).
 /// A pink figure over the Mega aura is read as a different digit about one frame in two by Vision when it is handed the colour crop
-/// (a 3 as an 8, on frames whose digits are plainly legible); the same crop as plain ink on white reads right. The ink is exactly what
-/// `findCpText` found the figure by, so nothing is drawn that the pixel half did not see. A white CP is NOT given this: its crop is
+/// (a 3 as an 8, on frames whose digits are plainly legible); the same crop as plain ink on white reads right. The ink is what
+/// `findCpText` found the figure by, but the mask is applied to the whole CP crop, so anything else in the crop that passes the colour test (the aura, a sprite edge) is drawn black too. A white CP is NOT given this: its crop is
 /// left as it is, because the hard mask loses the thin strokes of a white figure that a model overlaps (measured, folded Duo frames).
 public func inkOnWhite(_ img: RGBAImage, mask: ColourMask) -> RGBAImage {
     var out = img
