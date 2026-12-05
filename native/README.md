@@ -478,6 +478,14 @@ reader sees one frame in four and 21 Pokemon on screen for 1.2 s each are never 
   signature and the separator frames both miss swipes), and also when a tick DID see it but the card readings that bracket
   the swipe are only 0.4 s apart (the old card still readable on the first changed frame, one blank, the new card on the
   third): that is shorter than the 0.55 s the tick rule needs, and a test documents it (`testKnownLimit...`).
+- On the Duo, identical neighbours are separated two ways. Path (1) needs a paging hint (a scan paged by command); so does the near-start-or-end part of path (2), while the two-sided timing split also runs with no hint under its stricter whole-scan regularity, as on every device. (1) `Refine` rule (a): a tick in a gap of at most
+  `Refine.swipeGapMaxSeconds` (1.25 s) between the two cards' readings, with a reading that shows no card, and the row's stay two periods of the command's period (the timing
+  split's own test); two pieces only. (2) `splitByTiming`, the beat alone: on a regular scan both sides' stays decide as before; near the start or end (fewer than three measured
+  stays on one side) the three or more on the other side count when the whole scan's interior stays are regular (MAD 0.12 or less) and their median is within 12% of the period, and
+  1.2 s of unread frames beside the row are allowed (`timingNearEndMaxGapSeconds`); the first and last rows stay out. With no hint, rule (a) cuts only at a `mid-swipe` reading, which the Duo's layout never produces, so a pair on the Duo merges unless the two-sided timing split catches it. Accepted limits: a swipe that failed (the page did not turn) on a regular scan is indistinguishable from a twin on both paths, and a notification-centre or menu peek
+  of about a second fires a tick and leaves the same blank readings, so the tick path judges it by the beat, not the readings. The paced log's pair is at the edge: its stay is
+  2.90 s against a lower bound of 2.88 s (two periods of 1.6 s less 0.2 of a period), and `timingNearEndMaxGapSeconds` is fitted to that one recording. Measured on the three
+  logs: card-to-card gap 1.20 s (stay 3.30 s) and 1.00 s (stay 3.40 s) on the two ticked logs (the 1.20 s is 0.05 s under the 1.25 s cap, also at the edge: a slower swipe between identical neighbours is not cut and the pair merges); the paced log has no tick in its gap. Tests: `DuoTwinTests`.
 - A merged row is NOT always flagged. `long-stay` needs a span of 2.4 s: two identical Pokemon at a 1.2 s pace merge into
   about 2.0 to 2.2 s and carry no flag at all; at a 2.1 s pace the row is flagged.
 - A swipe tick can split one Pokemon in two when readings were dropped (the iPad's leader animation): the fragments
@@ -494,11 +502,16 @@ reader sees one frame in four and 21 Pokemon on screen for 1.2 s each are never 
 - On the 9:16 layout (the Duo) a card whose CP a tall sprite covers is not tried by the teal or fainted search (they need a centred CP, so that a screen that
   is not a card gets the reading it always had).
 - A fainted card in the 9:16 layout is found by `findFaintBar` on a best-effort basis: its track is only 9 to 12 under the card (and 4 under the row below it) on
-  the one recording it was measured on, with the thresholds at those minima (`faintSide` 5 loses all ten such frames, `faintDarker` 9 loses one), so it may read on some frames of a
-  card and not others. It sits behind the HP-text guard and the 9:16 gate.
+  the one recording it was measured on, with the thresholds at those minima (`faintSide` 5 loses all ten such frames, `faintDarker` 9 loses one), and on the broadcast (the game in
+  884 of 1080 pixels) the track is lost in the noise on most frames. So the last 9:16 search, `findPredictedHpBar`, does not look for the track: with the CP centred and nothing
+  else found it places the bar where the layout puts it (54.9% of the content height down, or 57.8% on a Lucky card, chosen by which of the two HP-text bands holds text) and
+  trusts it only when the HP text under it parses, the CP text sits where a card's does (top edge 6.5 to 9% of the content height, bottom edge 9.2 to 11%) and the HP line is one line of text (2 to 24 edge crossings a row; an app's dark-mode setup page, reached by the dark-backdrop retry, was placed a bar before those two guards). On the folded recording a fainted Lucky Dragonite (5 frames) read on 1 frame at 1080 wide before and on all 5 after; the
+  other frames of the recording read the same. Known limits of that fallback: it places a bar on ANY centred 9:16 card with an "N / M HP" line where nothing else found one
+  (by construction a damaged card with a yellow or red bar is placed too, see below; no such card is in the recording, so that is untested, and so is any card whose bar the other searches missed), and it depends on the card sitting at the two
+  measured heights (one device, one recording; the broadcast's own geometry confirms the 884 x 1570 content, nothing else about other Duo layouts). It has not run on a device.
 - A damaged card in the 9:16 layout whose bar is yellow or red (roughly 20 to 50% HP and below) gets no bar from any search and comes out as "name not read":
   the damaged-bar search samples the card at 6 to 18% and 82 to 94% of the width, where the appraisal stamp and the team leader sit in this layout, and the
-  green search no longer sees the bar once it is not green. Not fixed.
+  green search no longer sees the bar once it is not green. Not fixed by a search; `findPredictedHpBar` should now place the bar there by position (untested: the recording has no such card).
 - Nothing about the 9:16 layout has run on a device.
 - A damaged HP bar shorter than a row of green type icons can lose to the icons, as in the JS reader; the looser green
   test (margins 10 and 16, needed for the iPad's muted bar through 4:2:0) may make it more likely. Untested.
@@ -562,15 +575,16 @@ interpreter).
 - `Refine` is a separate Swift post-pass over the JavaScript result (`CoreEngine.finish` itself stays a pure
   pass-through), reconciled with `LiveGrouper` run over the same readings and ticks. The JavaScript rows are the base for
   every value. Twin: one JavaScript row that spans two or more consecutive `LiveGrouper` rows of the same name, HP, bars and
-  related CP is cut only where card readings are 0.55 s or more apart AND a reading in the gap is flagged `mid-swipe`
-  (labelled real clips show that ticks and separator frames alone also fire on the menu, the notification centre and a
-  covered CP; see `TwinSplitTests`); a disagreement in HP, bars or CP is recorded in `disagreements`. Hidden CP: a
+  related CP is cut only where card readings are 0.55 s or more apart AND a reading in the gap is flagged `mid-swipe`, or, for a pair under a paging hint (the
+  Duo's 9:16 layout, where a sliding card reads as no CP and no bar, never `mid-swipe`), a swipe tick in a gap of at most 1.25 s with a reading that shows no card and a
+  row that stayed two periods of the command's period (`Refine.tickEvidence`). Labelled real clips show that a tick and blank readings alone also occur on a notification
+  centre (the clips carry no tick on a menu, but one opened for a second would leave the same blanks) and on a covered CP; see `TwinSplitTests`. A disagreement in HP, bars or CP is recorded in `disagreements`. Hidden CP: a
   `cp-not-read` entry with one possible CP becomes a row (`cp-computed:<cp>`) when `LiveGrouper` computed or recovered
   that CP for the stretch; it is dropped as a duplicate only when the row beside it is the same Pokemon with equal settled
   bars and there is no swipe evidence between them, and that row then carries the flag `absorbed-unread`. Readings with no
   frame labels are labelled by position (and the JavaScript is re-run). `Refine.applyTickOnly` is the first, tick-only version.
   A last step, `Refine.splitByTiming`, splits a row that stayed exactly two periods of a steady beat (a tap leaves no `mid-swipe`; a
-  fast swipe can hide in dropped frames): the later row gets `same-as-previous split-by-timing`. It needs a regular beat on both sides,
+  fast swipe can hide in dropped frames): the later row gets `same-as-previous split-by-timing`. It needs a regular beat on both sides (or, near the scan's start or end with a hint, three stays on one side and a regular whole scan on the period),
   at most two unreadable frames inside the stay, and pairs only; with no `PagingHint` it also needs the whole scan to be steady
   (`ScanPace.regularity` 0.07 or less) and a period of 1.0 s or more. A hint with `pagedByCommand: false` turns it off. `ScanPace.measure`
   gives the measured median period, regularity and periods observed for the app to show. `pogo-rows` prints the pace and takes

@@ -233,6 +233,99 @@ final class NineSixteenTests: XCTestCase {
         }
     }
 
+    // MARK: the predicted bar (a fainted card whose track cannot be seen)
+
+    /// A track drawn in the card's own colour (`faintContrast: 0`) is what the broadcast's noise does to the real one: no search that looks at pixels can see it. The bar is placed where
+    /// the layout puts it, an ordinary card's at 55% down and a Lucky card's, with its extra line, at 57.8%, whichever the HP text under it shows.
+    func testAnInvisibleTrackIsPlacedWhereTheLayoutPutsIt() throws {
+        for (v, rows) in [(SyntheticScreen.NineSixteen.plain, plainRows), (.lucky, luckyRows)] {
+            let img = frame(v, look: .init(fainted: true, faintContrast: 0))
+            let rect = contentRect(img)
+            XCTAssertNil(findTealHpBar(img, rect), "\(v)")
+            XCTAssertNil(findFaintBar(img, rect), "\(v)")
+            let bar = try XCTUnwrap(findPredictedHpBar(img, rect, cp: try XCTUnwrap(findCpText(img, rect))), "\(v)")
+            XCTAssertEqual(bar.y0, rows.y0, accuracy: 6, "\(v)")
+            XCTAssertEqual(Double(bar.x0 - rect.x) / Double(rect.w), 0.25, accuracy: 0.01, "\(v)")
+            XCTAssertEqual(Double(bar.x1 - rect.x) / Double(rect.w), 0.75, accuracy: 0.01, "\(v)")
+            let a = try analysis(img)
+            XCTAssertEqual(a.nineSixteenBar, true, "\(v) through 420 at 750 wide")
+            XCTAssertEqual(a.damagedBar, true, "\(v): trusted only when the HP text parses")
+            XCTAssertEqual(a.needsText, true, "\(v)")
+        }
+    }
+
+    /// The same card read all the way through, on both paths and at both sizes: name, "0 / 140 HP", bars. The Lucky card needs the name's second look, which the shifted position gives it.
+    func testAFaintedCardWithAnInvisibleTrackIsRead() throws {
+        for v in [SyntheticScreen.NineSixteen.plain, .lucky] {
+            let img = frame(v, look: .init(fainted: true, faintContrast: 0))
+            let hp = HP(current: 0, max: spec.hp)
+            for width in [Int?.some(750), 1080, nil] {
+                let label = "\(v) width \(String(describing: width))"
+                check(FrameProcessor(textReader: VisionTextReader(), names: names, targetWidth: width).process(img, time: 0, frame: "rgba"), "RGBA \(label)", hp: hp)
+                let pb = try Pixel420Maker(fullRange: false).make(from: img)
+                check(FrameProcessor(textReader: VisionTextReader(), names: names, targetWidth: width).process(pb, time: 0, frame: "420v"), "420v \(label)", hp: hp)
+            }
+        }
+    }
+
+    /// Both places hold text-less card, or both hold text: no place is chosen. A card with no bar and no HP line has no predicted bar, and a phone-shaped frame never reaches the search.
+    func testThePredictedBarNeedsTheHpTextUnderIt() throws {
+        let bare = frame(.noBar)
+        XCTAssertNil(findPredictedHpBar(bare, contentRect(bare), cp: try XCTUnwrap(findCpText(bare, contentRect(bare)))))
+        let phone = frame(.plain, look: .init(fainted: true, faintContrast: 0), size: (1320, 2868))
+        XCTAssertEqual(Double(contentRect(phone).w) / Double(contentRect(phone).h), 0.46, accuracy: 0.01)
+        let a = try analysis(phone)
+        XCTAssertNil(a.nineSixteenBar)
+        XCTAssertTrue(a.flags.contains("no-hp-bar"), "\(a.flags)")
+    }
+
+    /// The guards that keep a screen that is not a card out: the CP text must sit where it does on a card, and the HP line must be one line of text, not a page of it.
+    func testThePredictedBarIsNotPlacedOnAPageOfTextOrAMovedCpLine() throws {
+        let img = frame(.plain, look: .init(fainted: true, faintContrast: 0))
+        let rect = contentRect(img)
+        let cp = try XCTUnwrap(findCpText(img, rect))
+        XCTAssertNotNil(findPredictedHpBar(img, rect, cp: cp))
+        for (top, bottom) in [(0.04, 0.075), (0.07, 0.088), (0.10, 0.125)] {
+            var moved = cp
+            moved.y0 = rect.y + Int(top * Double(rect.h)); moved.y1 = rect.y + Int(bottom * Double(rect.h))
+            XCTAssertNil(findPredictedHpBar(img, rect, cp: moved), "CP text from \(top) to \(bottom) of the height")
+        }
+        // stripes of 3 px across the middle of the card under the ordinary bar: 40-odd edges a row, a page of text
+        var page = img
+        let ya = rect.y + Int(0.5593 * Double(rect.h)), yb = rect.y + Int(0.5803 * Double(rect.h))
+        for y in ya..<yb { for x in (rect.x + Int(0.36 * Double(rect.w)))..<(rect.x + Int(0.64 * Double(rect.w))) {
+            let v: UInt8 = (x / 3) % 2 == 0 ? 0 : 255
+            let i = (y * page.width + x) * 4
+            page.bytes[i] = v; page.bytes[i + 1] = v; page.bytes[i + 2] = v
+        } }
+        XCTAssertGreaterThan(inkDensity(page, rect, y0: 0.5593, y1: 0.5803), 24)
+        XCTAssertNil(findPredictedHpBar(page, rect, cp: cp))
+    }
+
+    /// A barless card that DOES have an HP line: the teal and faint searches place nothing on it (they look at pixels, and there is no bar), whatever the text under it; only the predicted bar,
+    /// which looks at where the line is, does. Pins the two searches that the `.noBar` drawer's missing HP line no longer exercises.
+    func testABarlessCardWithAnHpLineGetsNoBarFromTheTealOrFaintSearch() throws {
+        for stripe in [false, true] {
+            let img = frame(.noBar, look: .init(stripe: stripe, hpLine: true))
+            let rect = contentRect(img)
+            XCTAssertNil(findTealHpBar(img, rect), "stripe \(stripe)")
+            XCTAssertNil(findFaintBar(img, rect), "stripe \(stripe)")
+            XCTAssertNotNil(findPredictedHpBar(img, rect, cp: try XCTUnwrap(findCpText(img, rect))), "the HP line is what the predicted bar goes by")
+        }
+    }
+
+    /// A bar that is found is never replaced by the predicted one: the teal and the faint searches come first.
+    func testAFoundBarIsNotReplacedByThePredictedOne() throws {
+        let teal = frame(.lucky)
+        let tealBar = try XCTUnwrap(findTealHpBar(teal, contentRect(teal)))
+        var analysed = try analysis(teal)
+        XCTAssertEqual(analysed.nineSixteenBar, true)
+        // (the analysis is of the frame scaled to 750 wide)
+        XCTAssertEqual((analysed.hpRect?.y ?? 0) * Double(wide.0) / 750, Double(tealBar.y1) + 0.004 * Double(contentRect(teal).h), accuracy: 12)
+        analysed = try analysis(frame(.plain, fainted: true))
+        XCTAssertEqual(analysed.nineSixteenBar, true)
+    }
+
     // MARK: the Lucky name rule
 
     /// First name read is the "LUCKY POKÉMON" line, the second look (one line up) the name with whatever follows it.

@@ -40,6 +40,9 @@ extension Refine {
     /// With the neighbourhood judged by the command's period rather than by both sides' medians, a row's stay may exceed the span of its own readings by this much at most (the half-gaps to
     /// the rows either side: 0.4 s at the device's reading step, 0.8 s with one dropped frame).
     public static let timingRelaxedMaxGapSeconds = 0.8
+    /// The same allowance for a row judged by the stays on one side only (near the start or end of the scan): the last Pokémon of a pair is often followed by the unread frames of the
+    /// swipe to the final card (paced Duo log: 0.9 s), so three reading steps rather than two.
+    public static let timingNearEndMaxGapSeconds = 1.2
     /// With no hint from the app (it did not say the paging was a generated command) the rule is stricter: the beat must be
     /// regular as a whole scan to this (`ScanPace.regularity` over every stay; the local test below still applies) and no faster
     /// than `timingMinimumPeriod`, the fastest beat the app generates. Locally, hand tapping measures as regular as a command to
@@ -56,7 +59,8 @@ extension Refine {
     /// - the row is not the first (on screen before the command starts) or the last (the list ends there and the last
     ///   Pokemon stays);
     /// - the beat around it is regular (see `timingSideTolerance`) with at least three measured stays each side (stricter with no
-    ///   hint, see `timingStrictRegularity`), and n is 2 (`timingMaxCopies`);
+    ///   hint, see `timingStrictRegularity`), and n is 2 (`timingMaxCopies`); with the command's period known, three on one side are
+    ///   enough where the scan starts or ends (fewer than three on the other), and the whole scan's interior stays are regular with a median within `timingSideTolerance` of the period;
     /// - nothing read inside the row changes (HP, settled bars): that is not a twin; and at most `timingMaxUnreadInside` readings
 ///   inside its span show no card at all (a menu or notification open on one Pokemon is not a beat);
     /// - the stay is n periods within `timingMultipleTolerance`, tried as n periods and as n periods plus one batch join
@@ -85,34 +89,36 @@ extension Refine {
             guard !inPause[i], let stay = stays[i], i >= 1, i <= rows.count - 2, let startB = boundaries[i - 1] else { placed.append((row, nil)); continue }
             let left = beat(max(1, i - 6)..<i)
             let right = i + 1 <= rows.count - 2 ? beat((i + 1)..<(min(rows.count - 2, i + 6) + 1)) : []
-            guard left.count >= 3, right.count >= 3, let all = ScanPace.relativeMAD(left + right), all.mad <= ScanPace.regularityTolerance,
-                  let lm = ScanPace.median(left), let rm = ScanPace.median(right)
-            else { placed.append((row, nil)); continue }
-            let leftOK = abs(lm - all.median) <= timingSideTolerance * all.median, rightOK = abs(rm - all.median) <= timingSideTolerance * all.median
-            // Both sides on the beat, or, with the command's own period known, ONE side off it (a card folded into its neighbour and a one-reading row make a side's median 1.4 s on a 1.2 s beat,
-            // run23 Staraptor 1986) while the whole neighbourhood still matches the period the command was written for. Both sides off, or no known period: not split, as before.
-            let sidesOK = leftOK && rightOK
-            let judgedByHint: Bool = {
-                guard !sidesOK, leftOK || rightOK, let expected = paging?.expectedPeriod, paging?.pagedByCommand == true else { return false }
-                return abs(all.median - expected) <= timingSideTolerance * expected
-            }()
+            // The beat around the row: both sides measured, or, near the start or end of the scan (fewer than three stays on ONE side) with the command's own period known, the three or more
+            // stays on the other side with the WHOLE scan's interior stays regular (`ScanPace.regularityTolerance`) and their median on the period the command was written for. A side
+            // alone is not enough: an irregular scan can have a side whose median happens to match, and a swipe that failed on it would be taken for a twin. First and last rows stay out either way.
+            let hinted = paging?.pagedByCommand == true ? paging?.expectedPeriod : nil
+            let nearEnd = (left.count >= 3) != (right.count >= 3) && hinted != nil
+            var all: (median: Double, mad: Double)?
+            if nearEnd { all = ScanPace.relativeMAD(beat(1..<(rows.count - 1))).flatMap { $0.mad <= ScanPace.regularityTolerance ? $0 : nil } }
+            else if left.count >= 3, right.count >= 3, let a = ScanPace.relativeMAD(left + right), a.mad <= ScanPace.regularityTolerance { all = (a.median, a.mad) }
+            guard let all else { placed.append((row, nil)); continue }
+            var sidesOK = false, judgedByHint = false
+            if nearEnd, let expected = hinted {
+                judgedByHint = abs(all.median - expected) <= timingSideTolerance * expected
+            } else if let lm = ScanPace.median(left), let rm = ScanPace.median(right) {
+                let leftOK = abs(lm - all.median) <= timingSideTolerance * all.median, rightOK = abs(rm - all.median) <= timingSideTolerance * all.median
+                // Both sides on the beat, or, with the command's own period known, ONE side off it (a card folded into its neighbour and a one-reading row make a side's median 1.4 s on a 1.2 s beat,
+                // run23 Staraptor 1986) while the whole neighbourhood still matches the period the command was written for. Both sides off, or no known period: not split, as before.
+                sidesOK = leftOK && rightOK
+                if !sidesOK, leftOK || rightOK, let expected = hinted { judgedByHint = abs(all.median - expected) <= timingSideTolerance * expected }
+            }
             guard sidesOK || judgedByHint else { placed.append((row, nil)); continue }
             // On the relaxed path the row's own readings must fill its stay: the two half-gaps to its neighbours come to at most `timingRelaxedMaxGapSeconds` (two reading steps). A card with an
             // unread stretch or a run of dropped frames beside it (a stationed Pokémon, a menu) measures a long stay for the same reason a twin does, and is not split.
-            if judgedByHint, stay - (spans[i].last - spans[i].first) > timingRelaxedMaxGapSeconds { placed.append((row, nil)); continue }
+            if judgedByHint, stay - (spans[i].last - spans[i].first) > (nearEnd ? timingNearEndMaxGapSeconds : timingRelaxedMaxGapSeconds) { placed.append((row, nil)); continue }
+            // Near the end `all` is the whole scan's interior stays, so the period is theirs.
             let period = all.median
             if paging == nil && period < timingMinimumPeriod { placed.append((row, nil)); continue }
             if let expected = paging?.expectedPeriod, abs(period - expected) > 0.25 * expected { placed.append((row, nil)); continue }
             guard readingsAgree(row), unreadInside(row, readings: readings) <= timingMaxUnreadInside else { placed.append((row, nil)); continue }
             // n periods, or n periods plus a join: the better fit decides.
-            var best: (n: Int, resid: Double, joined: Bool)?
-            for joined in join > 0 ? [false, true] : [false] {
-                let extra = joined ? join : 0
-                let n = Int(((stay - extra) / period).rounded())
-                guard n >= 1 else { continue }
-                let resid = abs(stay - (Double(n) * period + extra))
-                if best == nil || resid < best!.resid { best = (n, resid, joined) }
-            }
+            let best = periodsFit(stay: stay, period: period, join: join)
             guard let b = best, b.n >= 2, b.n <= timingMaxCopies, b.resid <= timingMultipleTolerance * period else { placed.append((row, nil)); continue }
             guard row.frames.allSatisfy({ $0.time != nil }) else { placed.append((row, nil)); continue }
             let frames = row.frames.sorted { ($0.time ?? 0) < ($1.time ?? 0) }
@@ -140,6 +146,21 @@ extension Refine {
         }
         guard !changes.isEmpty else { return (scan, [], notices, [:]) }
         return (ScanResult(rows: out, review: out.filter { !$0.flags.isEmpty }.map(reviewEntry), unmatched: scan.unmatched), changes, notices, indexMap)
+    }
+
+    /// How many periods a stay is: n periods, or n periods plus a join, whichever fits better; nil when no n >= 1 fits within `timingMultipleTolerance`.
+    static func periodsFit(stay: Double, period: Double, join: Double) -> (n: Int, resid: Double, joined: Bool)? {
+        guard period > 0, stay.isFinite, period.isFinite else { return nil }   // a zero period (a malformed hint) would trap in the Int conversion below
+        var best: (n: Int, resid: Double, joined: Bool)?
+        for joined in join > 0 ? [false, true] : [false] {
+            let extra = joined ? join : 0
+            let n = Int(((stay - extra) / period).rounded())
+            guard n >= 1 else { continue }
+            let resid = abs(stay - (Double(n) * period + extra))
+            if best == nil || resid < best!.resid { best = (n, resid, joined) }
+        }
+        guard let b = best, b.resid <= timingMultipleTolerance * period else { return nil }
+        return b
     }
 
     /// How many readings between a row's first and last card reading carry neither a CP nor an HP.

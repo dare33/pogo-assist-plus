@@ -10,8 +10,9 @@ import PogoReader
 ///
 /// (a) Twin split. ONE JavaScript row whose time span covers two or more consecutive `LiveGrouper` rows of the same name,
 ///     the same HP and bars (each other's and the row's) and related CP is cut where the pieces' card readings are at
-///     least `minSwipeGap` (0.55 s, a swipe takes 0.6 s or more) apart AND at least one reading in that gap is flagged
-///     `mid-swipe` (the card sliding sideways). Later pieces are flagged `same-as-previous`. HP, bars or CP that disagree
+///     least `minSwipeGap` (0.55 s, a swipe takes 0.6 s or more) apart AND either at least one reading in that gap is flagged
+///     `mid-swipe` (the card sliding sideways) or, for a pair under a command's paging hint (the Duo's 9:16 layout cannot flag a sliding card), `tickEvidence`: a
+///     swipe tick in a gap of at most `swipeGapMaxSeconds` with a reading that shows no card, and a row that stayed two periods of the command's period. Later pieces are flagged `same-as-previous`. HP, bars or CP that disagree
 ///     are recorded in `disagreements` and nothing is split.
 /// (b) Hidden-CP row. An `unmatched` `cp-not-read` entry with a name, an HP, settled bars and exactly one possible CP
 ///     becomes a row (`cp-computed:<cp>`, values from the JavaScript `finish` over the entry's own readings) when
@@ -31,6 +32,9 @@ import PogoReader
 public enum Refine {
     /// A swipe needs at least this long, so card readings closer than this cannot have a swipe between them.
     public static let minSwipeGap = 0.55
+    /// Between two cards cut by a tick and blank readings (no `mid-swipe`): the longest gap, in seconds, between the card readings that bracket a swipe (the two identical Yveltal are 1.00 and 1.20 s apart on the two ticked
+    /// Duo logs, with three and two blank readings, so the cap has 0.05 s over the larger; an ordinary Duo swipe measures 0.8 to 1.0 s; a menu or notification peek on the labelled clips is also about 1.0 s, which is why the beat is needed as well).
+    public static let swipeGapMaxSeconds = 1.25
 
     public struct Change: Equatable {
         public enum Kind: String { case twinSplit, hiddenCP, duplicateDropped, timingSplit, fragmentAbsorbed, cpOutlierDropped, barsSplit, formFromStats, ivsChosenByFit, cpRecovered }
@@ -73,7 +77,7 @@ public enum Refine {
         let bars = try splitByBars(outliers.scan, readings: readings, engine: engine, hintPeriod: hintPeriod, pauses: paging?.pauses ?? [])
         // a row left whole that the solver did not take exactly, whose readings hold two bar states: the one that fits (rule `ivs-chosen-by-fit`)
         let chosen = chooseBarsByFit(bars.scan, readings: readings, engine: engine, hintPeriod: hintPeriod, gameMaster: gameMaster)
-        var r = try run(chosen.scan, readings: readings, engine: engine, mode: .reconcile(live, ticks.filter { $0.isFinite }.sorted()))
+        var r = try run(chosen.scan, readings: readings, engine: engine, mode: .reconcile(live, ticks.filter { $0.isFinite }.sorted()), paging: paging)
         // then the timing step (off when the app says the player paged by hand)
         let t = splitByTiming(r.scan, readings: readings, paging: paging)
         r.changes = r.changes.map { var c = $0; c.rowIndex = t.indexMap[c.rowIndex] ?? c.rowIndex; return c } + t.changes
@@ -108,7 +112,7 @@ public enum Refine {
         try run(base, readings: readings, engine: engine, mode: .tickOnly(ticks.filter { $0.isFinite }.sorted()))
     }
 
-    private static func run(_ base: ScanResult, readings: [FrameReading], engine: CoreEngine, mode: Mode) throws -> Refined {
+    private static func run(_ base: ScanResult, readings: [FrameReading], engine: CoreEngine, mode: Mode, paging: PagingHint? = nil) throws -> Refined {
         var base = base, readings = readings
         // Rows and entries find their readings by frame label. Readings with none (ReplayLog.frameReading) get one by
         // position, and the JavaScript is run again so that its rows and entries carry the labels.
@@ -123,14 +127,18 @@ public enum Refine {
         var placed = [Placed]()
         var disagreements = [String]()
 
+        // The stay of each row, as the timing split measures it (the tick evidence of rule (a) is judged against the beat).
+        let rowSpans = ScanPace.spans(of: base.rows)
+        let rowStays: [Double?] = rowSpans.allSatisfy({ $0 != nil }) ? ScanPace.stays(spans: rowSpans.compactMap { $0 }) : [Double?](repeating: nil, count: base.rows.count)
+
         // (a) twin split
         for (n, row) in base.rows.enumerated() {
             let fallback = n * 1000   // keeps unresolvable rows in the JavaScript's order relative to each other
             let pieces: [ScanRow], why: String
             switch mode {
             case .tickOnly(let ticks): pieces = ticks.isEmpty ? [row] : split(row, ticks: ticks); why = "at a swipe tick"
-            case .reconcile(let live, _):
-                let r = reconcileTwins(row, live: live, readings: readings)
+            case .reconcile(let live, let ticks):
+                let r = reconcileTwins(row, live: live, readings: readings, ticks: ticks, paging: paging, stay: rowStays[n])
                 pieces = r.pieces; why = "where LiveGrouper has \(r.pieces.count) rows"
                 if let note = r.disagreement { disagreements.append(note) }
             }
@@ -231,8 +239,19 @@ public enum Refine {
         return (a, b)
     }
 
+    /// Swipe evidence for a cut between two card readings without a `mid-swipe` reading, only with the app's hint that a command paged the scan: a swipe tick in the gap (`t0 < tick <= t1`, as
+    /// `LiveGrouper` takes it), one or more readings in the gap that carry neither a CP nor an HP, the gap itself no longer than `swipeGapMaxSeconds`, and the undivided row's stay two periods of the
+    /// command's period (the timing split's own test). Readings alone cannot tell a swipe from a short peek (a notification centre opened for a second fires a tick and leaves the same blanks), but a single
+    /// Pokemon under a command stays one period whatever opens over it. Two pieces only: a row of three or more needs the evidence it always needed.
+    static func tickEvidence(gap: [FrameReading], from t0: Double, to t1: Double, ticks: [Double], stay: Double?, paging: PagingHint?) -> Bool {
+        guard let paging, paging.pagedByCommand, let period = paging.expectedPeriod, let stay else { return false }
+        guard t1 - t0 <= swipeGapMaxSeconds, ticks.contains(where: { $0 > t0 && $0 <= t1 }), gap.contains(where: { $0.cp == nil && $0.hp == nil }) else { return false }
+        guard let fit = periodsFit(stay: stay, period: period, join: paging.joinExtraSeconds ?? defaultJoinExtraSeconds) else { return false }
+        return fit.n == 2
+    }
+
     /// The row as the pieces `LiveGrouper` shows, cut only where a swipe is evidenced; [row] when it is not cut.
-    static func reconcileTwins(_ row: ScanRow, live: [LiveRow], readings: [FrameReading]) -> (pieces: [ScanRow], disagreement: String?) {
+    static func reconcileTwins(_ row: ScanRow, live: [LiveRow], readings: [FrameReading], ticks: [Double] = [], paging: PagingHint? = nil, stay: Double? = nil) -> (pieces: [ScanRow], disagreement: String?) {
         guard let (first, last) = rowSpan(row), row.frames.allSatisfy({ $0.time != nil }) else { return ([row], nil) }
         // LiveGrouper rows of this name that sit in the row's time span (midpoint inside, a quarter second of slack).
         let inside = live.indices.filter { i in
@@ -255,7 +274,7 @@ public enum Refine {
                 if !agrees(p.hp, l.hp) || !agrees(p.ivs, l.ivs) || !cpRelated(p.cp, l.cp) { return ([row], "grouper-disagrees: \(label): the \(group.count) LiveGrouper rows differ from each other in HP, bars or CP") }
             }
         }
-        // A cut needs a swipe: card readings of the row at least `minSwipeGap` apart across it AND a mid-swipe reading between them.
+        // A cut needs a swipe: card readings of the row at least `minSwipeGap` apart across it AND swipe evidence between them (see the type's rule (a)).
         let frames = row.frames.sorted { $0.time! < $1.time! }
         var cuts = [Double]()
         for (a, b) in zip(group, group.dropFirst()) {
@@ -263,7 +282,11 @@ public enum Refine {
             guard let before = frames.last(where: { $0.time! < cut }), let after = frames.first(where: { $0.time! >= cut }) else { continue }
             let (t0, t1) = (before.time!, after.time!)
             guard t1 - t0 >= minSwipeGap - 1e-9 else { continue }
-            guard readings.contains(where: { ($0.time ?? -1) > t0 && ($0.time ?? -1) < t1 && $0.flags.contains("mid-swipe") }) else { continue }
+            let gap = readings.filter { ($0.time ?? -1) > t0 && ($0.time ?? -1) < t1 }
+            // Either a sliding card was read (`mid-swipe`), or the Duo's 9:16 layout, which cannot flag one, shows it by the beat: see `tickEvidence`.
+            let slid = gap.contains { $0.flags.contains("mid-swipe") }
+            let ticked = group.count == 2 && tickEvidence(gap: gap, from: t0, to: t1, ticks: ticks, stay: stay, paging: paging)
+            guard slid || ticked else { continue }
             cuts.append(cut)
         }
         guard !cuts.isEmpty else { return ([row], nil) }

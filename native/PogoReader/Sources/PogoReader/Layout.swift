@@ -336,6 +336,62 @@ func findFaintBar(_ img: RGBAImage, _ rect: PixelRect) -> HpBar? {
     return found
 }
 
+/// The last of the 9:16 layout's bar searches: the bar is not looked for but placed where the layout puts it, for a fainted card whose empty track
+/// `findFaintBar` cannot see. That search compares single pixels, and on the broadcast (1080 x 1572, the game in 884 of it, re-encoded and scaled) the
+/// track is lost in the noise on most frames: on the folded recording a fainted Lucky Dragonite read on 5 of 5 frames at 750 wide and 1 of 5 at 1080, and on the
+/// device it was never named. Where the bar sits does not depend on how it looks: on the 189 frames of that recording at 1080 wide where a bar was found (159 ordinary
+/// and 30 Lucky; the content is 884 x 1570 there, and the same fractions hold at 1398, 1144 x 2034), an ordinary card's bar is 54.9 to 55.2% of the content height down (152 of the
+/// 159 at 54.9%) and ends at 55.4 to 55.8%, and a Lucky card's, with its extra line above, is 57.8 to 58.0% down (25 of the 30 at 57.83%) and ends at 58.6%. Both are 25 to 75%
+/// across (a Lucky bar's ends are covered by the stamp and the team leader, which does not move the bar).
+///
+/// Which of the two places is not known from the bar, so it is known from the HP text under it: the line "N / M HP" sits at the same distance below the bar, and
+/// the text is the one thing in the middle of the card that has edges (`inkDensity`). Measured on those frames, an ordinary card has at least 10 edge crossings per row in the
+/// band under the ordinary bar (750 and 1080 wide) and at most 1.1 under the Lucky one; a Lucky card at least 7.7 under the Lucky bar (750 and 1080; 3.6 at 1398, where an edge
+/// is spread over more pixels) and at most 1.3 under the ordinary one (0.07 at 1398). A place counts when its band holds between `predictedInkMin` (2.0) and `predictedInkMax` (24) and at least three
+/// times the other's; anything else is not a card this search can place.
+/// The layout is only trusted where it looks like those cards. The CP text sits with its top edge at 7.0 to 8.4% of the content height and its bottom edge at 9.5 to 10.5%
+/// (the guard is 6.5 to 9% and 9.2 to 11%), and the HP line is one line of text: at most 16.2 edge crossings per row in the measured cases (the guard is 24). Both are fitted to
+/// the one recording, and they are there because a screen that is not a card passed everything else: an app setup page in dark mode, reached by the dark-backdrop retry on a wider
+/// content rectangle that happened to have the 9:16 shape, with a centred line of text at 7.0 to 9.0% down and a page of text under it (41 edge crossings per row).
+/// Tried by `FrameReader` after the teal and faint searches found nothing, with the CP text centred and the content in the 9:16 shape, and trusted only when the
+/// HP text parses (`FrameReader.complete`), exactly as the faint search's bar is: a screen with no "N / M HP" under that place gets the reading it had before.
+let predictedBarPlain = (y0: 0.549, y1: 0.558), predictedBarLucky = (y0: 0.5783, y1: 0.586), predictedBarSpan = 0.25...0.75
+let predictedCpTop = 0.065...0.09, predictedCpBottom = 0.092...0.11
+let predictedTextPlain = (y0: 0.5593, y1: 0.5803), predictedTextLucky = (y0: 0.5886, y1: 0.6096), predictedInkMin = 2.0, predictedInkMax = 24.0
+
+func findPredictedHpBar(_ img: RGBAImage, _ rect: PixelRect, cp: CpText) -> HpBar? {
+    let top = Double(cp.y0 - rect.y) / Double(rect.h), bottom = Double(cp.y1 - rect.y) / Double(rect.h)
+    guard predictedCpTop.contains(top), predictedCpBottom.contains(bottom) else { return nil }
+    let plain = inkDensity(img, rect, y0: predictedTextPlain.y0, y1: predictedTextPlain.y1)
+    let lucky = inkDensity(img, rect, y0: predictedTextLucky.y0, y1: predictedTextLucky.y1)
+    guard (predictedInkMin...predictedInkMax).contains(max(plain, lucky)), max(plain, lucky) >= 3 * min(plain, lucky) else { return nil }
+    let place = lucky > plain ? predictedBarLucky : predictedBarPlain
+    let y0 = rect.y + jsRound(place.y0 * Double(rect.h)), y1 = rect.y + jsRound(place.y1 * Double(rect.h))
+    guard y1 > y0, y1 <= img.height else { return nil }
+    return HpBar(y0: y0, y1: y1, x0: rect.x + jsRound(predictedBarSpan.lowerBound * Double(rect.w)), x1: rect.x + jsRound(predictedBarSpan.upperBound * Double(rect.w)))
+}
+
+/// Edge crossings per row in the central band (36 to 64% of the content width) of the rows `y0` to `y1` of the content (fractions of its height): how much text
+/// there is. A step of 30 or more in luma between neighbouring pixels counts, so the card's own gradient and the blur of a scaled frame are not edges.
+func inkDensity(_ img: RGBAImage, _ rect: PixelRect, y0: Double, y1: Double) -> Double {
+    let ya = rect.y + jsRound(y0 * Double(rect.h)), yb = min(img.height, rect.y + jsRound(y1 * Double(rect.h)))
+    let xa = rect.x + jsRound(0.36 * Double(rect.w)), xb = rect.x + jsRound(0.64 * Double(rect.w))
+    guard yb > ya, xb > xa + 1 else { return 0 }
+    var n = 0
+    img.bytes.withUnsafeBufferPointer { d in
+        for y in ya..<yb {
+            var prev = -1
+            for x in xa..<xb {
+                let i = (y * img.width + x) * 4
+                let l = (Int(d[i]) * 299 + Int(d[i + 1]) * 587 + Int(d[i + 2]) * 114) / 1000
+                if prev >= 0, abs(l - prev) >= 30 { n += 1 }
+                prev = l
+            }
+        }
+    }
+    return Double(n) / Double(yb - ya)
+}
+
 /// A damaged or fainted Pokémon's HP bar has little or no green (a short red fill in front of a grey
 /// track, or the empty track alone; run17's first card, Rayquaza 19 / 190 HP, was read without name or
 /// HP), so `findHpBar`'s colour test never sees it. This fallback is tried only when the green search
