@@ -80,6 +80,10 @@ final class AppModel: ObservableObject {
         var droppedPass = false
         var wasPass: Bool { plan.pass != nil || droppedPass }
         var askingSearch = false
+        /// Save asks once before saving rows whose CP was worked out, not read (`BoxMerge.inferredCpRowsToSave`). `inferredCpAsked`: the person chose either button (cancelling does not count), so the
+        /// review does not ask again. It is kept when the review is worked out again (`setReviewKind`, `refreshReview`): the scanned rows do not change, only how they merge.
+        var inferredCpAsked = false
+        var askingInferredCp = false
         /// The extension ended this scan itself because the end of the list was reached.
         var endedAtListEnd = false
         /// The person ended the scan, or a pause went unanswered until the time limit (`BroadcastState`); both are false for a saved scan read again, whose end the replay log tells (`ScanEnding`).
@@ -1499,6 +1503,22 @@ final class AppModel: ObservableObject {
         await saveReview()
     }
 
+    /// The answer to "N CPs were worked out, not read": `save` true saves with the check marks, false leaves the review open (the view then shows To check). Either counts as asked.
+    func answerInferredCp(save: Bool) async {
+        guard case .review(var r) = flow else { return }
+        r.askingInferredCp = false
+        r.inferredCpAsked = true
+        flow = .review(r)
+        if save { await saveReview() }
+    }
+
+    /// The dialog was dismissed without a choice: ask again at the next Save.
+    func cancelInferredCpAsk() {
+        guard case .review(var r) = flow, r.askingInferredCp else { return }
+        r.askingInferredCp = false
+        flow = .review(r)
+    }
+
     func setRemove(_ id: String, _ remove: Bool) {
         guard case .review(var r) = flow else { return }
         if remove { r.markedForRemoval.insert(id) } else { r.markedForRemoval.remove(id) }
@@ -1527,6 +1547,12 @@ final class AppModel: ObservableObject {
         guard case .review(let r) = flow else { return }
         if let why = saveBlocker(r) { message = why; return }
         if r.importPrepared != nil { await saveImport(r); return }
+        // Rows whose CP was worked out are saved with their check marks; ask once first (a screenshot import cannot have them: it never runs the CP refinement). Save is not held.
+        if !r.inferredCpAsked, !BoxMerge.inferredCpRowsToSave(r.plan, resolutions: r.resolutions).isEmpty {
+            var asking = r; asking.askingInferredCp = true
+            flow = .review(asking)
+            return
+        }
         // A pass whose rows mostly match nothing in the box was probably searched for wrongly: ask first (a read-again scan was asked when it was first saved).
         if r.reread == nil, !r.searchConfirmed, BoxMerge.passSearchLooksWrong(r.plan, resolutions: r.resolutions) {
             var asking = r; asking.askingSearch = true

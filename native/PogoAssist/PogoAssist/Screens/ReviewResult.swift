@@ -88,6 +88,11 @@ struct ResultScreen: View {
             Button("Use Full scan", role: .destructive) { Task { await model.setReviewKind(.full) } }
             Button("Keep Add and update", role: .cancel) {}
         } message: { Text("\(confirmFull ?? "") A full scan lists every saved Pokémon this scan did not see, as \"Not seen in this scan\". They are all kept; nothing is removed unless you mark it.") }
+        .confirmationDialog(inferredAsk(review).title, isPresented: Binding(get: { review.askingInferredCp }, set: { if !$0 { model.cancelInferredCpAsk() } }), titleVisibility: .visible) {
+            // Either button counts as asked. "Check them now" saves nothing and opens To check.
+            Button("Check them now") { Task { await model.answerInferredCp(save: false) }; path.append(.toCheck) }
+            Button("Save with the check marks") { Task { await model.answerInferredCp(save: true) } }
+        } message: { Text(inferredAsk(review).message) }
         .confirmationDialog(review.plan.pass.map(PassWording.searchQuestion) ?? "Was this a pass search?", isPresented: Binding(get: { review.askingSearch }, set: { if !$0 && review.askingSearch { Task { await model.answerPassSearch(yes: nil) } } }), titleVisibility: .visible) {
             if let pass = review.plan.pass {
                 Button("Yes, save as \(pass.passName)") { Task { await model.answerPassSearch(yes: true) } }
@@ -98,6 +103,11 @@ struct ResultScreen: View {
         .confirmationDialog("Discard this scan?", isPresented: $confirmDiscard, titleVisibility: .visible) {
             Button("Discard scan", role: .destructive) { model.discardReview() }
         } message: { Text(review.importPrepared == nil ? "Nothing will be added to the box." : "Nothing will be added to the box. The screenshots stay queued in Import screenshots.") }
+    }
+
+    private func inferredAsk(_ review: AppModel.Review) -> (title: String, message: String) {
+        // Worked out from the review itself rather than stored, so the text does not change while the dialog fades out. Cheap: one pass over the rows.
+        return ReviewWording.inferredCpAsk(BoxMerge.inferredCpRowsToSave(review.plan, resolutions: review.resolutions).map { review.plan.scanned[$0] })
     }
 
     // MARK: questions

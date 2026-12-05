@@ -279,6 +279,17 @@ enum ReviewWording {
 
     // MARK: pieces
 
+    /// What Save asks before saving rows whose CP was worked out (`BoxMerge.inferredCpRowsToSave`): the title, and the message naming up to three of them as the To check page does, then "and N more".
+    static func inferredCpAsk(_ rows: [ScanRow]) -> (title: String, message: String) {
+        let n = rows.count
+        let title = n == 1 ? "1 CP was worked out, not read" : "\(n.formatted()) CPs were worked out, not read"
+        var parts = rows.prefix(3).map { "\($0.title) \(cpText($0.cp))" }
+        if n > 3 { parts.append("\((n - 3).formatted()) more") }
+        let list = parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1] : parts.joined()
+        let advice = n == 1 ? "Check it in the game, or save it with its check mark." : "Check them in the game, or save them with their check marks."
+        return (title, "\(list). \(advice)")
+    }
+
     static func cpText(_ cp: Int) -> String { cp > 0 ? "CP \(cp)" : "CP not known" }
     static func hpText(_ hp: Int?) -> String { hp.map { "HP \($0)" } ?? "HP not read" }
     static func ivsText(_ ivs: IVs?) -> String { ivs.map { "IVs \($0.atk)/\($0.def)/\($0.hp)" } ?? "IVs not read" }

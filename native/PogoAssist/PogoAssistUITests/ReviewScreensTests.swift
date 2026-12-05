@@ -369,6 +369,55 @@ final class ReviewScreensTests: XCTestCase {
         shot("stretch-guide-01-top")
     }
 
+    // MARK: ask at Save about a CP worked out (owner's decision, 5 Dec 2026: ask once, Save is not held)
+
+    private let askTitle = "1 CP was worked out, not read"
+    private let askMessage = "Dragonite CP 2665. Check it in the game, or save it with its check mark."
+
+    /// The review is gone (saved): the result screen's Save is no longer there.
+    private func saved(_ app: XCUIApplication) -> Bool { app.buttons["review-save"].waitForNonExistence(timeout: 20) && app.buttons["Scan"].waitForExistence(timeout: 15) }
+
+    /// Save asks, "Check them now" opens To check and saves nothing, and the next Save in the same review does not ask again.
+    func testSaveAsksAboutAWorkedOutCpThenCheckNowSavesNothingAndIsNotAskedAgain() throws {
+        let app = launch(["-appearance", "light"], variant: "inferred+answered")
+        app.buttons["review-save"].tap()
+        XCTAssertTrue(app.staticTexts[askTitle].waitForExistence(timeout: 10), "Save asks about the CP worked out")
+        XCTAssertTrue(app.staticTexts[askMessage].exists, "the message names the Pokémon and the CP; the cp-computed rows are not in it")
+        shot("ask-cp-dialog")
+        app.buttons["Check them now"].tap()
+        XCTAssertTrue(app.staticTexts["to look at in the game"].waitForExistence(timeout: 10), "To check is opened")
+        XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
+        app.buttons["Back"].tap()
+        XCTAssertTrue(app.buttons["review-save"].waitForExistence(timeout: 10), "nothing was saved: the review is still open")
+        app.buttons["review-save"].tap()
+        XCTAssertFalse(app.staticTexts[askTitle].waitForExistence(timeout: 3), "asked once per review")
+        XCTAssertTrue(saved(app), "the second Save saved")
+    }
+
+    /// Cancelling is not an answer (the next Save asks again); "Save with the check marks" saves.
+    func testCancellingTheCpAskAsksAgainAndSaveWithTheCheckMarksSaves() throws {
+        let app = launch(["-appearance", "light"], variant: "inferred+answered")
+        app.buttons["review-save"].tap()
+        XCTAssertTrue(app.staticTexts[askTitle].waitForExistence(timeout: 10))
+        let cancel = app.buttons["Cancel"].firstMatch
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5), "the system cancel is offered")
+        cancel.tap()
+        XCTAssertTrue(app.staticTexts[askTitle].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["review-save"].exists, "cancelling saved nothing")
+        app.buttons["review-save"].tap()
+        XCTAssertTrue(app.staticTexts[askTitle].waitForExistence(timeout: 10), "a cancelled ask is asked again")
+        app.buttons["Save with the check marks"].tap()
+        XCTAssertTrue(saved(app), "Save with the check marks saved")
+    }
+
+    /// A review whose worked-out CPs are all `cp-computed` (the plain fixture) saves at the first tap, with no ask.
+    func testSaveWithoutAnInferredCpRowDoesNotAsk() throws {
+        let app = launch(["-appearance", "light"], variant: "full+answered")
+        app.buttons["review-save"].tap()
+        XCTAssertFalse(app.staticTexts[askTitle].waitForExistence(timeout: 3))
+        XCTAssertTrue(saved(app))
+    }
+
     /// A scan with nothing to ask: Save to box is available at once.
     func testCleanScanIsUnlocked() throws {
         let app = launch(["-appearance", "light"], variant: "clean")

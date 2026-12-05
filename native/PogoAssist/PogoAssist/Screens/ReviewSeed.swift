@@ -3,7 +3,7 @@ import Foundation
 import PogoBox
 import PogoReader
 
-/// A review for screenshots and UI tests, in DEBUG builds only: launch with `-uitest-seed-review <variant>` (`full`, `clean`, `partial`, `megapair` or `stretch`; see the suffixes below).
+/// A review for screenshots and UI tests, in DEBUG builds only: launch with `-uitest-seed-review <variant>` (`full`, `clean`, `partial`, `megapair`, `inferred` or `stretch`; see the suffixes below).
 /// The merge is the real one: the fixture is a small saved box and a list of scanned rows, and `BoxMerge.plan` decides what to ask, which is how the
 /// engine's own tests build their cases. Only the scan's `Outcome` is borrowed from the bundled sample scan (it cannot be built outside the engine),
 /// with its rows, unmatched cards and duration replaced by the fixture's.
@@ -126,6 +126,8 @@ struct ReviewFixture {
         // To check: each reason.
         rows.append(row("zapdos", cp: 1977, hp: 129, ivs: iv(15, 12, 10), flags: ["cp-computed"], status: "corrected"))
         rows.append(row("weezing", cp: 883, hp: 85, ivs: iv(2, 15, 3), flags: ["cp-computed"], status: "corrected"))
+        // `inferred`: the full review plus one row whose CP was worked out from the HP and the bars (the `cp-inferred` check), which Save asks about once. The `cp-computed` rows above must not count.
+        if variant == "inferred" { rows.append(row("dragonite", cp: 2665, hp: 160, ivs: iv(14, 13, 12), flags: ["cp-inferred:2665-from-265"])) }
         rows.append(row("rayquaza", cp: 4262, hp: 190, ivs: nil, flags: ["ambiguous-ivs"], status: "ambiguous"))
         rows.append(row("tympole", cp: 381, hp: 83, ivs: iv(6, 10, 11), flags: ["split-by-bars"])); rows.append(row("tympole", cp: 381, hp: 83, ivs: iv(11, 10, 14), flags: ["split-by-bars"]))
         rows.append(row("zubat", cp: 477, hp: 78, ivs: iv(8, 10, 15), flags: ["same-as-previous"]))
