@@ -89,13 +89,24 @@ final class DuoCpMisreadTests: XCTestCase {
         }
     }
 
-    func testEveryChangedRowAsksForACheck() throws {
+    /// A row changed by A, B, C or D's new paths is a CHECK ("To check"), never a note: `cp-chosen` and `cp-recovered` are only notes on an exact row, so the rules add `cp-inferred`.
+    func testEveryChangedRowIsACheckWithTextThatSaysItWasWorkedOut() throws {
+        var seen = 0
         for name in logs {
-            for c in try process(name).changes where c.kind == .cpRecovered || c.kind == .cpChosenByFit {
-                let row = try XCTUnwrap(try process(name).scan.rows.first { $0.index == c.rowIndex }, name)
-                XCTAssertFalse(row.flags.filter { $0.hasPrefix("cp-chosen") || $0.hasPrefix("cp-recovered") }.isEmpty, "\(name) row \(row.index): \(row.flags)")
+            let out = try process(name)
+            for c in out.changes where c.kind == .cpRecovered || c.kind == .cpChosenByFit {
+                let row = try XCTUnwrap(out.scan.rows.first { $0.index == c.rowIndex }, name)
+                seen += 1
+                XCTAssertEqual(row.solveStatus, "exact", "\(name) row \(row.index)")
+                XCTAssertTrue(row.needsCheck, "\(name) row \(row.index): \(row.flags)")
+                let inferred = try XCTUnwrap(row.checkFlags.first { $0.hasPrefix("cp-inferred:") }, "\(name) row \(row.index): \(row.flags)")
+                let text = FlagInfo.explain(inferred)
+                XCTAssertTrue(text.contains("worked out") && text.contains("not read") && text.contains("Check it in the game"), text)
+                XCTAssertEqual(FlagInfo.field(of: inferred), .cp)
+                XCTAssertTrue(out.scan.review.contains { $0.index == row.index && $0.flags.contains(inferred) })
             }
         }
+        XCTAssertEqual(seen, 4, "rayquaza, zapdos and dragonite in scan c, dragonite in scan b")
     }
 
     /// A row the JavaScript solved exactly is never given another CP by these rules.
@@ -167,6 +178,77 @@ final class DuoCpMisreadTests: XCTestCase {
         XCTAssertEqual(out.scan.rows.count, 1)
         // none of rules A to C turned two fitting reads into one choice: the changes list holds no CP step
         XCTAssertTrue(out.changes.filter { $0.kind == .cpChosenByFit || $0.kind == .cpRecovered }.isEmpty, "\(out.changes)")
+    }
+
+    // MARK: the gates (synthetic readings, invented for the review)
+
+    private func synthetic(_ name: String, ticks edit: ([Double]) -> [Double] = { $0 }) throws -> (base: ScanResult, out: Refine.Refined) {
+        let loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/\(name).replay.jsonl"))
+        let base = try sharedEngine.finish(readings: loaded.readings)
+        return (base, try Refine.apply(to: base, readings: loaded.readings, ticks: edit(loaded.ticks), engine: sharedEngine, paging: hint))
+    }
+
+    private func middleRow(_ s: ScanResult) throws -> ScanRow { try XCTUnwrap(s.rows.first { $0.display != "Gengar" }) }
+
+    /// 3639 read twice, 3630 once, one bar a notch off: a misread bar, not a misread CP. The JavaScript's row stays as it is.
+    func testAFitThatWasReadLessOftenThanTheRowsCpChangesNothing() throws {
+        let (base, out) = try synthetic("synthetic-vote-2-to-1")
+        let b = try middleRow(base), o = try middleRow(out.scan)
+        XCTAssertEqual(b.cp, 3639); XCTAssertTrue(b.flags.contains { $0.hasPrefix("ivs-corrected-from") })
+        XCTAssertEqual(o.cp, 3639); XCTAssertEqual(o.flags, b.flags)
+        XCTAssertTrue(out.changes.filter { $0.kind == .cpChosenByFit || $0.kind == .cpRecovered }.isEmpty)
+    }
+
+    /// The same, for the digits the reads offer: the tens digit 3 is read twice (3639) against 3 once (3630), so a digit read twice is not a misread (rule B refuses).
+    func testADigitTwoReadingsAgreeOnIsNotChangedByTheConsensus() throws {
+        let (base, out) = try synthetic("synthetic-digits-read-twice")
+        let b = try middleRow(base), o = try middleRow(out.scan)
+        XCTAssertEqual(o.cp, b.cp); XCTAssertEqual(o.flags, b.flags); XCTAssertEqual(o.solveStatus, b.solveStatus)
+    }
+
+    /// A swipe tick inside the row's readings: the readings on its two sides may be two cards, so A, B and C leave the row.
+    func testATickInsideTheRowsReadingsStopsTheRules() throws {
+        let loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/duo-scan-c.replay.jsonl"))
+        let base = try sharedEngine.finish(readings: loaded.readings)
+        for (name, hp, bars, cp) in [("Rayquaza", 190, IVs(atk: 13, def: 12, hp: 14), 4252), ("Zapdos", 175, IVs(atk: 14, def: 15, hp: 15), 3543), ("Dragonite", 146, IVs(atk: 15, def: 12, hp: 10), 2650)] {
+            let b = try XCTUnwrap(base.rows.first { $0.display == name && $0.hp == hp && $0.ivsRead == bars })
+            let times = b.frames.compactMap(\.time).sorted()
+            // a single-frame row has no inside: put the tick on its edge the grouper's way (t0 < tick <= t1 needs two readings), so give it a second span by taking the first and last frame
+            guard times.count >= 2 else { continue }
+            let mid = (times[0] + times[times.count - 1]) / 2
+            let out = try Refine.apply(to: base, readings: loaded.readings, ticks: loaded.ticks + [mid], engine: sharedEngine, paging: hint)
+            let o = try XCTUnwrap(out.scan.rows.first { $0.display == name && $0.hp == hp && $0.ivsRead == bars && $0.frames.contains { $0.time == times[0] } }, name)
+            XCTAssertEqual(o.cp, cp, "\(name) with a tick inside its readings")
+            XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-inferred") }, "\(name)")
+        }
+    }
+
+    /// D's stray reads need a swipe tick between them and the next card. A hand-paged scan has none: the lone "51" stays, and the next card's "CP8/78" is not borrowed.
+    func testStrayReadsAreNotUsedWithoutATickAtTheCardBoundary() throws {
+        let (base, out) = try synthetic("synthetic-stray-hand-paged")
+        let b = try XCTUnwrap(base.rows.first { $0.display == "Dragonite" }), o = try XCTUnwrap(out.scan.rows.first { $0.display == "Dragonite" })
+        XCTAssertEqual(o.cp, b.cp); XCTAssertEqual(o.flags, b.flags)
+        // the real scan's 2665 comes from a stray read, and goes with the ticks
+        var loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/duo-scan-b.replay.jsonl"))
+        loaded.ticks = []
+        let noTicks = try sharedEngine.finish(readings: loaded.readings)
+        let r = try Refine.apply(to: noTicks, readings: loaded.readings, ticks: [], engine: sharedEngine, paging: hint)
+        XCTAssertFalse(r.scan.rows.contains { $0.display == "Dragonite" && $0.cp == 2665 && $0.hp == 147 })
+    }
+
+    /// The next card's readings (a tick between them and the row) are never this card's.
+    func testTheNextCardsReadingsAreNotBorrowed() throws {
+        let (base, out) = try synthetic("synthetic-stray-next-card")
+        let o = try XCTUnwrap(out.scan.rows.first { $0.display == "Dragonite" })
+        XCTAssertEqual(o.cp, try XCTUnwrap(base.rows.first { $0.display == "Dragonite" }).cp)
+        XCTAssertTrue(o.flags.contains("no-level-fits"), "\(o.flags)")
+    }
+
+    /// Documented limit: with the HP misread by one digit rule C can fit a different CP. The row is a check, not a note.
+    func testAMisreadHpCanMakeRuleCFitAWrongCpButTheRowIsACheck() throws {
+        let (_, out) = try synthetic("synthetic-misread-hp")
+        let o = try middleRow(out.scan)
+        if o.flags.contains(where: { $0.hasPrefix("cp-inferred") }) { XCTAssertTrue(o.needsCheck) }
     }
 
     // MARK: the pieces
