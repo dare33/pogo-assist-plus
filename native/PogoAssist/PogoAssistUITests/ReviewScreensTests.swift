@@ -402,9 +402,8 @@ final class ReviewScreensTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["to look at in the game"].waitForExistence(timeout: 10), "To check is opened")
         XCTAssertTrue(app.buttons["Back"].waitForExistence(timeout: 5))
         app.buttons["Back"].tap()
-        // Nothing is written until a save: the review is still open, and the Save button is still there.
-        XCTAssertTrue(app.buttons["review-save"].waitForExistence(timeout: 10), "nothing was saved: the review is still open")
-        XCTAssertFalse(app.buttons["Scan"].exists && !app.buttons["review-save"].exists)
+        // The review is still open with its Save button (this does not by itself prove the box was not written).
+        XCTAssertTrue(app.buttons["review-save"].waitForExistence(timeout: 10), "the review is still open")
         app.buttons["review-save"].tap()
         XCTAssertFalse(app.staticTexts[askTitle].waitForExistence(timeout: 3), "asked once per review")
         XCTAssertTrue(saved(app), "the second Save saved")

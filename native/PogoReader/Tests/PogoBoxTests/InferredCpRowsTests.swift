@@ -100,7 +100,7 @@ final class InferredCpRowsTests: XCTestCase {
         XCTAssertTrue(named(p, r, saved).contains(2) && !named(p, r, saved).contains(0))
     }
 
-    func testRowWriteAgreesWithTheReviewFate() {
+    func testRowWriteGivesEachKindOfRowItsOutcome() {
         let saved = [entry(row("dragonite", cp: 2665), "d1"), entry(row("garchomp", cp: 2900), "g1")]
         let p = plan([row("dragonite", cp: 2665), row("garchomp", cp: 3001), row("snorlax", cp: 2410)], saved)
         let byId = Dictionary(uniqueKeysWithValues: saved.map { ($0.id, $0) })
