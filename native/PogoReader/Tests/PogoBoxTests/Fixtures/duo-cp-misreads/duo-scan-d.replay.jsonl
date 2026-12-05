@@ -1,0 +1,371 @@
+{"cpText":"","nameText":"","ivConfidence":0,"flags":["no-cp-text"],"ms":5.637709,"k":"r","t":0,"hpText":""}
+{"ivConfidence":0,"cpText":"","hpText":"","nameText":"","t":0.20001599998795427,"flags":["no-cp-text"],"k":"r","ms":5.846375}
+{"k":"r","t":0.4000320000050124,"ivConfidence":0,"cp":4382,"hpText":"","ms":140.46825,"cpText":"4382","nameText":"","flags":["no-hp-bar"]}
+{"t":0.8000640000100248,"k":"d"}
+{"t":0.6000479169888422,"k":"t"}
+{"name":"Mega Staraptor","ms":306.113917,"ivs":{"def":15,"hp":14,"atk":15},"k":"r","t":0.6000479169888422,"nameWeak":false,"cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9752475247524757,"nameText":"Mega Staraptor \/*","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"k":"d","t":1.2000960000150371}
+{"name":"Mega Staraptor","ms":218.064334,"ivs":{"atk":15,"def":15,"hp":14},"nameWeak":false,"t":1.000079999997979,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"name":"Mega Staraptor","ms":173.758208,"ivs":{"def":15,"hp":14,"atk":15},"nameWeak":false,"t":1.4001120000029914,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"k":"d","t":1.8001440000080038}
+{"name":"Mega Staraptor","ms":209.157833,"ivs":{"atk":15,"def":15,"hp":14},"nameWeak":false,"t":1.6001279999909457,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"h":1572,"cw":884,"cy":0,"w":1080,"t":1.6001279999909457,"cx":0,"k":"g","ch":1572}
+{"k":"d","t":2.200176000013016}
+{"name":"Mega Staraptor","ms":250.763541,"ivs":{"atk":15,"hp":14,"def":15},"nameWeak":false,"t":2.000159999995958,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"k":"d","t":2.6002079999889247}
+{"name":"Mega Staraptor","ms":326.42525,"ivs":{"atk":15,"def":15,"hp":14},"nameWeak":false,"t":2.4001920000009704,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"k":"d","t":3.0002399169898126}
+{"name":"Mega Staraptor","ms":281.291625,"ivs":{"atk":15,"hp":14,"def":15},"nameWeak":false,"t":2.800224000005983,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"k":"d","t":3.400271916994825}
+{"name":"Mega Staraptor","ms":291.961875,"ivs":{"atk":15,"def":15,"hp":14},"nameWeak":false,"t":3.200256000010995,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":3.800304000003962,"k":"d"}
+{"name":"Mega Staraptor","ms":275.445375,"ivs":{"def":15,"hp":14,"atk":15},"nameWeak":false,"t":3.600287917011883,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"k":"d","t":4.200336000008974}
+{"name":"Mega Staraptor","ms":270.2615,"ivs":{"atk":15,"def":15,"hp":14},"nameWeak":false,"t":4.000319916987792,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":4.600367917009862,"k":"d"}
+{"name":"Mega Staraptor","ms":256.421,"ivs":{"def":15,"hp":14,"atk":15},"nameWeak":false,"t":4.4003519999969285,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"k":"d","t":5.000399999989895}
+{"name":"Mega Staraptor","ms":252.827292,"ivs":{"atk":15,"def":15,"hp":14},"nameWeak":false,"t":4.800383916997816,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":5.4004319999949075,"k":"d"}
+{"name":"Mega Staraptor","ms":251.462708,"ivs":{"hp":14,"atk":15,"def":15},"nameWeak":false,"t":5.200416000006953,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":5.80046399999992,"k":"d"}
+{"name":"Mega Staraptor","ms":244.849167,"ivs":{"def":15,"hp":14,"atk":15},"nameWeak":false,"t":5.600447917007841,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":6.200495917000808,"k":"d"}
+{"name":"Mega Staraptor","ms":249.976375,"ivs":{"hp":14,"atk":15,"def":15},"nameWeak":false,"t":6.000479999987874,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":6.60052791700582,"k":"d"}
+{"name":"Mega Staraptor","ms":256.794666,"ivs":{"def":15,"hp":14,"atk":15},"nameWeak":false,"t":6.400511999992887,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":7.000560000014957,"k":"d"}
+{"name":"Mega Staraptor","ms":253.701209,"ivs":{"hp":14,"atk":15,"def":15},"nameWeak":false,"t":6.800543999997899,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":7.400591999990866,"k":"d"}
+{"name":"Mega Staraptor","ms":250.036792,"ivs":{"def":15,"hp":14,"atk":15},"nameWeak":false,"t":7.200576000002911,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":7.800623999995878,"k":"d"}
+{"name":"Mega Staraptor","ms":258.515,"ivs":{"hp":14,"atk":15,"def":15},"nameWeak":false,"t":7.600608000007924,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"name":"Mega Staraptor","ms":197.42875,"ivs":{"def":15,"hp":14,"atk":15},"nameWeak":false,"t":8.000640000012936,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor \/","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"t":8.200655916996766,"k":"d"}
+{"t":8.600688000005903,"k":"d"}
+{"name":"Mega Staraptor","ms":254.15875,"ivs":{"hp":14,"atk":15,"def":15},"nameWeak":false,"t":8.400671917013824,"k":"r","cp":4382,"flags":[],"hpText":"0 \/ 176 HP","ivConfidence":0.9658146497041145,"nameText":"Mega Staraptor","speciesIds":["staraptor_mega"],"hp":{"max":176,"current":0},"cpText":"4382"}
+{"ms":6.570542,"ivConfidence":0,"cpText":"","nameText":"","t":8.800703999993857,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":9.000720000010915,"k":"t"}
+{"ms":8.683208,"ivConfidence":0,"cpText":"","nameText":"","t":9.000720000010915,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":9.400752000015927,"k":"d"}
+{"name":"Rayquaza","ms":340.09725,"ivs":{"hp":14,"atk":13,"def":12},"nameWeak":false,"t":9.20073599999887,"k":"r","flags":["cp-unread"],"hpText":"190 \/ 190 HP","ivConfidence":0.9500784180488466,"nameText":"Rayquaza \/","speciesIds":["rayquaza"],"hp":{"max":190,"current":190},"cpText":"CP4.262"}
+{"t":9.800783999991836,"k":"d"}
+{"name":"Rayquaza","ms":358.805584,"ivs":{"hp":14,"atk":13,"def":12},"nameWeak":false,"t":9.600768000003882,"k":"r","flags":["cp-unread"],"hpText":"190 \/ 190 HP","ivConfidence":0.9500784180488466,"nameText":"Rayquaza \/","speciesIds":["rayquaza"],"hp":{"max":190,"current":190},"cpText":"CP426ą"}
+{"t":10.200815916992724,"k":"d"}
+{"name":"Rayquaza","ms":347.237083,"ivs":{"hp":14,"atk":13,"def":12},"nameWeak":false,"t":10.000800000008894,"k":"r","cp":4282,"flags":[],"hpText":"190 \/ 190 HP","ivConfidence":0.9500784180488466,"nameText":"Rayquaza \/","speciesIds":["rayquaza"],"hp":{"max":190,"current":190},"cpText":"CP4 282"}
+{"ms":8.137292,"ivConfidence":0,"cpText":"","nameText":"","t":10.400832000013907,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":10.60084800000186,"k":"t"}
+{"ms":4.855625,"ivConfidence":0,"cpText":"","nameText":"","t":10.60084800000186,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":11.000880000006873,"k":"d"}
+{"name":"Rhyperior","ms":337.194375,"ivs":{"hp":12,"atk":12,"def":13},"nameWeak":false,"t":10.800863917014794,"k":"r","cp":4127,"flags":[],"hpText":"220 \/ 220 HP","ivConfidence":0.9586726469126425,"nameText":"Rhyperior *50 \/","speciesIds":["rhyperior"],"hp":{"max":220,"current":220},"cpText":"CP4127"}
+{"t":11.400912000011886,"k":"d"}
+{"name":"Rhyperior","ms":341.635125,"ivs":{"hp":12,"atk":12,"def":13},"nameWeak":false,"t":11.200895999994827,"k":"r","cp":4127,"flags":[],"hpText":"220 \/ 220 HP","ivConfidence":0.9586726469126425,"nameText":"Rhyperior *50 \/","speciesIds":["rhyperior"],"hp":{"max":220,"current":220},"cpText":"čP4127"}
+{"t":11.800943999987794,"k":"d"}
+{"name":"Rhyperior","ms":349.955042,"ivs":{"hp":12,"atk":12,"def":13},"nameWeak":false,"t":11.60092799999984,"k":"r","cp":4127,"flags":[],"hpText":"220 \/ 220 HP","ivConfidence":0.9586726469126425,"nameText":"Rhyperior 50 \/","speciesIds":["rhyperior"],"hp":{"max":220,"current":220},"cpText":"CP4127"}
+{"ms":8.033833,"ivConfidence":0,"cpText":"","nameText":"","t":12.000960000004852,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":12.200975999992806,"k":"t"}
+{"ms":9.171417,"ivConfidence":0,"cpText":"","nameText":"","t":12.200975999992806,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":12.601007999997819,"k":"d"}
+{"name":"Zapdos","ms":240.995542,"ivs":{"def":15,"hp":15,"atk":14},"nameWeak":false,"t":12.40099191700574,"k":"r","cp":3513,"flags":[],"hpText":"175 \/ 175 HP","ivConfidence":0.9896921099265477,"nameText":"Zapdos \/","speciesIds":["zapdos"],"hp":{"max":175,"current":175},"cpText":"СР3513"}
+{"t":13.001039916998707,"k":"d"}
+{"name":"Zapdos","ms":231.031625,"ivs":{"hp":15,"atk":14,"def":15},"nameWeak":false,"t":12.801024000014877,"k":"r","cp":3513,"flags":[],"hpText":"175 \/ 175 HP","ivConfidence":0.9896921099265477,"nameText":"Zapdos \/","speciesIds":["zapdos"],"hp":{"max":175,"current":175},"cpText":"CP3513"}
+{"t":13.401072000007844,"k":"d"}
+{"name":"Zapdos","ms":249.402584,"ivs":{"def":15,"hp":15,"atk":14},"nameWeak":false,"t":13.201055999990785,"k":"r","cp":3513,"flags":[],"hpText":"175 \/ 175 HP","ivConfidence":0.9896921099265477,"nameText":"Zapdos \/","speciesIds":["zapdos"],"hp":{"max":175,"current":175},"cpText":"-3513"}
+{"ms":8.445083,"ivConfidence":0,"cpText":"","nameText":"","t":13.601087999995798,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":13.801104000012856,"k":"t"}
+{"ms":8.041166,"ivConfidence":0,"cpText":"","nameText":"","t":13.801104000012856,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":8.617,"ivConfidence":0,"cpText":"","nameText":"","t":14.001119916996686,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":14.401152000005823,"k":"d"}
+{"name":"Gardevoir","ms":340.650584,"ivs":{"def":14,"hp":13,"atk":12},"nameWeak":false,"t":14.201135999988765,"k":"r","cp":3429,"flags":[],"hpText":"152 \/ 152 HP","ivConfidence":0.9586726469126425,"nameText":"Gardevoir* 50 \/*","speciesIds":["gardevoir"],"hp":{"max":152,"current":152},"cpText":"CP3429"}
+{"t":14.801184000010835,"k":"d"}
+{"name":"Gardevoir","ms":351.773916,"ivs":{"def":14,"hp":13,"atk":12},"nameWeak":false,"t":14.601167999993777,"k":"r","cp":3429,"flags":[],"hpText":"152 \/ 152 HP","ivConfidence":0.9586726469126425,"nameText":"Gardevoir* 50 \/","speciesIds":["gardevoir"],"hp":{"max":152,"current":152},"cpText":"CP3429"}
+{"t":15.201216000015847,"k":"d"}
+{"name":"Gardevoir","ms":339.621166,"ivs":{"def":14,"hp":13,"atk":12},"nameWeak":false,"t":15.001199916994665,"k":"r","cp":3429,"flags":[],"hpText":"152 \/ 152 HP","ivConfidence":0.9586726469126425,"nameText":"Gardevoir* 50 \/","speciesIds":["gardevoir"],"hp":{"max":152,"current":152},"cpText":"CP3429"}
+{"ms":7.067792,"ivConfidence":0,"cpText":"","nameText":"","t":15.401232000003802,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":9.6685,"ivConfidence":0,"cpText":"","nameText":"","t":15.601247999991756,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":16.00127999999677,"k":"d"}
+{"name":"Machamp","ms":343.392958,"ivs":{"def":12,"hp":14,"atk":15},"nameWeak":false,"t":15.801264000008814,"k":"r","cp":417,"flags":[],"hpText":"29 \/ 185 HP","ivConfidence":0.9500784180488466,"nameText":"Machamp \/","speciesIds":["machamp"],"hp":{"max":185,"current":29},"cpText":"CРЗ417"}
+{"t":16.40131200000178,"k":"d"}
+{"name":"Machamp","ms":346.330667,"ivs":{"def":12,"hp":14,"atk":15},"nameWeak":false,"t":16.201295917009702,"k":"r","cp":3417,"flags":[],"hpText":"29 \/ 185 HP","ivConfidence":0.9500784180488466,"nameText":"Machamp \/®","speciesIds":["machamp"],"hp":{"max":185,"current":29},"cpText":"CP3417"}
+{"t":16.80134391700267,"k":"d"}
+{"name":"Machamp","ms":343.113334,"ivs":{"def":12,"hp":14,"atk":15},"nameWeak":false,"t":16.601327917014714,"k":"r","cp":3417,"flags":[],"hpText":"29 \/ 185 HP","ivConfidence":0.9500784180488466,"nameText":"Machamp \/","speciesIds":["machamp"],"hp":{"max":185,"current":29},"cpText":"CP3417"}
+{"ms":7.684125,"ivConfidence":0,"cpText":"","nameText":"","t":17.001359916990623,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":17.201376000011805,"k":"t"}
+{"ms":8.700041,"ivConfidence":0,"cpText":"","nameText":"","t":17.201376000011805,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":17.601407999987714,"k":"d"}
+{"ms":238.839833,"ivConfidence":0,"cpText":"CP3192","cp":3192,"nameText":"166 \/ 166 HP","t":17.401391916995635,"hpText":"","k":"r","flags":["name-unmatched"]}
+{"t":18.001439999992726,"k":"d"}
+{"name":"Cinderace","ms":239.953,"ivs":{"def":15,"hp":15,"atk":15},"nameWeak":false,"t":17.801423917000648,"k":"r","cp":3192,"flags":[],"hpText":"166 \/ 166 HP","ivConfidence":0.9753694581280783,"nameText":"Cinderace \/","speciesIds":["cinderace"],"hp":{"max":166,"current":166},"cpText":"CP3192"}
+{"t":18.40147199999774,"k":"d"}
+{"name":"Cinderace","ms":249.857666,"ivs":{"hp":15,"atk":15,"def":15},"nameWeak":false,"t":18.201456000009784,"k":"r","cp":3192,"flags":[],"hpText":"166 \/ 166 HP","ivConfidence":0.9753694581280783,"nameText":"Cinderace \/","speciesIds":["cinderace"],"hp":{"max":166,"current":166},"cpText":"CP3192"}
+{"ms":8.620334,"ivConfidence":0,"cpText":"","nameText":"","t":18.601488000014797,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":18.801503916998627,"k":"t"}
+{"ms":13.568917,"ivConfidence":0,"cpText":"","nameText":"","t":18.801503916998627,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":8.508667,"ivConfidence":0,"cpText":"","nameText":"","t":19.001519999990705,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":19.401551999995718,"k":"d"}
+{"name":"Weavile","ms":240.264458,"ivs":{"def":14,"hp":11,"atk":15},"nameWeak":false,"t":19.20153591700364,"k":"r","cp":3136,"flags":[],"hpText":"148 \/ 148 HP","ivConfidence":0.9284157042933359,"nameText":"Weavile \/","speciesIds":["weavile"],"hp":{"max":148,"current":148},"cpText":"CP3136"}
+{"t":19.80158400000073,"k":"d"}
+{"name":"Weavile","ms":257.860083,"ivs":{"hp":11,"atk":15,"def":14},"nameWeak":false,"t":19.601568000012776,"k":"r","cp":3136,"flags":[],"hpText":"148 \/ 148 HP","ivConfidence":0.9284157042933359,"nameText":"Weavile \/","speciesIds":["weavile"],"hp":{"max":148,"current":148},"cpText":"CP3136"}
+{"t":20.201615917001618,"k":"d"}
+{"name":"Weavile","ms":233.736083,"ivs":{"def":14,"hp":11,"atk":15},"nameWeak":false,"t":20.001599999988684,"k":"r","cp":3136,"flags":[],"hpText":"148 \/ 148 HP","ivConfidence":0.9284157042933359,"nameText":"Weavile \/","speciesIds":["weavile"],"hp":{"max":148,"current":148},"cpText":"CP3136"}
+{"ms":8.035209,"ivConfidence":0,"cpText":"","nameText":"","t":20.401631916989572,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":20.601648000010755,"k":"t"}
+{"ms":6.804,"ivConfidence":0,"cpText":"","nameText":"","t":20.601648000010755,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":21.001680000015767,"k":"d"}
+{"name":"Blissey","ms":340.179542,"ivs":{"def":13,"hp":15,"atk":12},"nameWeak":false,"t":20.801663916994585,"k":"r","cp":3036,"flags":[],"hpText":"429 \/ 429 HP","ivConfidence":0.9586726469126425,"nameText":"Blissey \/","speciesIds":["blissey"],"hp":{"max":429,"current":429},"cpText":"CP3036"}
+{"t":21.401711999991676,"k":"d"}
+{"name":"Blissey","ms":340.847167,"ivs":{"def":13,"hp":15,"atk":12},"nameWeak":false,"t":21.20169600000372,"k":"r","cp":3036,"flags":[],"hpText":"429 \/ 429 HP","ivConfidence":0.9586726469126425,"nameText":"Blissey \/","speciesIds":["blissey"],"hp":{"max":429,"current":429},"cpText":"CP3036"}
+{"t":21.801743999996688,"k":"d"}
+{"name":"Blissey","ms":360.158,"ivs":{"def":13,"hp":15,"atk":12},"nameWeak":false,"t":21.601728000008734,"k":"r","cp":3036,"flags":[],"hpText":"429 \/ 429 HP","ivConfidence":0.9586726469126425,"nameText":"Blissey \/","speciesIds":["blissey"],"hp":{"max":429,"current":429},"cpText":"CP3036"}
+{"ms":9.055292,"ivConfidence":0,"cpText":"","nameText":"","t":22.001759917009622,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":22.201775916997576,"k":"t"}
+{"ms":8.206667,"ivConfidence":0,"cpText":"","nameText":"","t":22.201775916997576,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":7.434208,"ivConfidence":0,"cpText":"","nameText":"","t":22.401791999989655,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":22.801823999994667,"k":"d"}
+{"name":"Lucario","ms":294.248042,"ivs":{"def":13,"hp":12,"atk":14},"nameWeak":false,"t":22.601808000006713,"k":"r","cp":3000,"flags":[],"hpText":"154 \/ 154 HP","ivConfidence":0.9896921099265477,"nameText":"Lucario \/","speciesIds":["lucario"],"hp":{"max":154,"current":154},"cpText":"CP3000"}
+{"t":23.20185599999968,"k":"d"}
+{"name":"Lucario","ms":341.495333,"ivs":{"def":13,"hp":12,"atk":14},"nameWeak":false,"t":23.001840000011725,"k":"r","cp":3000,"flags":[],"hpText":"154 \/ 154 HP","ivConfidence":0.9896921099265477,"nameText":"Lucario \/","speciesIds":["lucario"],"hp":{"max":154,"current":154},"cpText":"CP3000"}
+{"ms":42.697375,"ivConfidence":0,"cpText":"","nameText":"","t":23.401871999987634,"hpText":"","k":"r","flags":["no-hp-bar","cp-unread"]}
+{"ms":8.154041,"ivConfidence":0,"cpText":"","nameText":"","t":23.601888000004692,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":23.801903999992646,"k":"t"}
+{"ms":5.61325,"ivConfidence":0,"cpText":"","nameText":"","t":23.801903999992646,"hpText":"","k":"r","flags":["no-hp-bar"]}
+{"t":24.20193599999766,"k":"d"}
+{"name":"Dialga","ms":246.768625,"ivs":{"def":14,"hp":13,"atk":13},"nameWeak":false,"t":24.001920000009704,"k":"r","cp":2902,"flags":[],"hpText":"147 \/ 147 HP","ivConfidence":0.9684017143169399,"nameText":"Dialga \/*","speciesIds":["dialga","dialga_origin"],"hp":{"max":147,"current":147},"cpText":"CP2902"}
+{"t":24.601967916998547,"k":"d"}
+{"name":"Dialga","ms":237.736708,"ivs":{"hp":13,"atk":13,"def":14},"nameWeak":false,"t":24.401952000014717,"k":"r","cp":2902,"flags":[],"hpText":"147 \/ 147 HP","ivConfidence":0.9684017143169399,"nameText":"Dialga \/*","speciesIds":["dialga","dialga_origin"],"hp":{"max":147,"current":147},"cpText":"CP2902"}
+{"t":25.00199991700356,"k":"d"}
+{"name":"Dialga","ms":248.85375,"ivs":{"def":14,"hp":13,"atk":13},"nameWeak":false,"t":24.801983999990625,"k":"r","cp":2902,"flags":[],"hpText":"147 \/ 147 HP","ivConfidence":0.9684017143169399,"nameText":"Dialga \/","speciesIds":["dialga","dialga_origin"],"hp":{"max":147,"current":147},"cpText":"CP2902"}
+{"ms":8.193167,"ivConfidence":0,"cpText":"","nameText":"","t":25.202015916991513,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":25.40203191700857,"k":"t"}
+{"ms":8.563958,"ivConfidence":0,"cpText":"","nameText":"","t":25.40203191700857,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":25.802063999988604,"k":"d"}
+{"name":"Dialga","ms":242.797084,"ivs":{"hp":11,"atk":15,"def":10},"nameWeak":false,"t":25.602047916996526,"k":"r","cp":2826,"flags":[],"hpText":"144 \/ 144 HP","ivConfidence":0.8789244120871373,"nameText":"Dialga \/","speciesIds":["dialga","dialga_origin"],"hp":{"max":144,"current":144},"cpText":"CP2826"}
+{"t":26.202095999993617,"k":"d"}
+{"name":"Dialga","ms":251.389625,"ivs":{"def":10,"hp":11,"atk":15},"nameWeak":false,"t":26.002080000005662,"k":"r","cp":2826,"flags":[],"hpText":"144 \/ 144 HP","ivConfidence":0.8789244120871373,"nameText":"Dialga \/^","speciesIds":["dialga","dialga_origin"],"hp":{"max":144,"current":144},"cpText":"CP2826"}
+{"t":26.602127916994505,"k":"d"}
+{"name":"Dialga","ms":252.141875,"ivs":{"hp":11,"atk":15,"def":10},"nameWeak":false,"t":26.402112000010675,"k":"r","cp":2826,"flags":[],"hpText":"144 \/ 144 HP","ivConfidence":0.8789244120871373,"nameText":"Dialga \/","speciesIds":["dialga","dialga_origin"],"hp":{"max":144,"current":144},"cpText":"CP2826"}
+{"ms":9.069417,"ivConfidence":0,"cpText":"","nameText":"","t":26.802144000015687,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":27.00216000000364,"k":"t"}
+{"ms":7.767209,"ivConfidence":0,"cpText":"","nameText":"","t":27.00216000000364,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":6.245875,"ivConfidence":0,"cpText":"","nameText":"","t":27.202175999991596,"hpText":"","k":"r","flags":["no-hp-bar"]}
+{"t":27.602207999996608,"k":"d"}
+{"name":"Dialga","ms":248.345125,"ivs":{"def":14,"hp":15,"atk":15},"nameWeak":false,"t":27.402192000008654,"k":"r","cp":2820,"flags":[],"hpText":"145 \/ 145 HP","ivConfidence":0.9819155575623739,"nameText":"Dialga \/","speciesIds":["dialga","dialga_origin"],"hp":{"max":145,"current":145},"cpText":"CP2820"}
+{"t":28.00224000000162,"k":"d"}
+{"name":"Dialga","ms":239.196,"ivs":{"hp":15,"atk":15,"def":14},"nameWeak":false,"t":27.802224000013666,"k":"r","cp":2820,"flags":[],"hpText":"145 \/ 145 HP","ivConfidence":0.9819155575623739,"nameText":"Dialga \/","speciesIds":["dialga","dialga_origin"],"hp":{"max":145,"current":145},"cpText":"CP2820"}
+{"t":28.402272000006633,"k":"d"}
+{"name":"Dialga","ms":247.801583,"ivs":{"def":14,"hp":15,"atk":15},"nameWeak":false,"t":28.202255999989575,"k":"r","cp":2820,"flags":[],"hpText":"145 \/ 145 HP","ivConfidence":0.9819155575623739,"nameText":"Dialga \/","speciesIds":["dialga","dialga_origin"],"hp":{"max":145,"current":145},"cpText":"CP2820"}
+{"t":28.602287999994587,"k":"t"}
+{"ms":8.233667,"ivConfidence":0,"cpText":"","nameText":"","t":28.602287999994587,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":7.092333,"ivConfidence":0,"cpText":"","nameText":"","t":28.802304000011645,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":29.202335917012533,"k":"d"}
+{"name":"Dragonite","ms":243.400292,"ivs":{"hp":15,"atk":12,"def":15},"nameWeak":false,"t":29.0023199999996,"k":"r","cp":2679,"flags":[],"hpText":"149 \/ 149 HP","ivConfidence":0.9586726469126425,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":149,"current":149},"cpText":"CP2679"}
+{"t":29.602367999992566,"k":"d"}
+{"name":"Dragonite","ms":243.500167,"ivs":{"def":15,"hp":15,"atk":12},"nameWeak":false,"t":29.402352000004612,"k":"r","flags":["cp-unread"],"hpText":"149 \/ 149 HP","ivConfidence":0.9586726469126425,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":149,"current":149},"cpText":""}
+{"t":30.00239999999758,"k":"d"}
+{"name":"Dragonite","ms":242.303416,"ivs":{"hp":15,"atk":12,"def":15},"nameWeak":false,"t":29.802384000009624,"k":"r","flags":["cp-unread"],"hpText":"149 \/ 149 HP","ivConfidence":0.9586726469126425,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":149,"current":149},"cpText":"CP≥^7ố"}
+{"ms":6.32625,"ivConfidence":0,"cpText":"","nameText":"","t":30.202416000014637,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":30.402431916998466,"k":"t"}
+{"ms":8.681667,"ivConfidence":0,"cpText":"","nameText":"","t":30.402431916998466,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":30.802464000007603,"k":"d"}
+{"name":"Yveltal","ms":239.680458,"ivs":{"def":15,"hp":10,"atk":14},"nameWeak":false,"t":30.602447999990545,"k":"r","cp":2665,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.8870803522999644,"nameText":"Yveltal \/","speciesIds":["yveltal"],"hp":{"max":170,"current":170},"cpText":"CP2665"}
+{"t":31.202496000012616,"k":"d"}
+{"name":"Yveltal","ms":240.656833,"ivs":{"hp":10,"atk":14,"def":15},"nameWeak":false,"t":31.002479916991433,"k":"r","cp":2665,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.8870803522999644,"nameText":"Yveltal \/","speciesIds":["yveltal"],"hp":{"max":170,"current":170},"cpText":"2665"}
+{"t":31.602527917013504,"k":"d"}
+{"name":"Yveltal","ms":242.576375,"ivs":{"def":15,"hp":10,"atk":14},"nameWeak":false,"t":31.40251200000057,"k":"r","cp":2665,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.8870803522999644,"nameText":"Yveltal \/","speciesIds":["yveltal"],"hp":{"max":170,"current":170},"cpText":"-2665"}
+{"ms":6.696834,"ivConfidence":0,"cpText":"","nameText":"","t":31.802544000005582,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":32.00255991698941,"k":"t"}
+{"ms":8.074834,"ivConfidence":0,"cpText":"","nameText":"","t":32.00255991698941,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":7.46525,"ivConfidence":0,"cpText":"","nameText":"","t":32.202576000010595,"hpText":"","k":"r","flags":["no-hp-bar"]}
+{"t":32.60260800001561,"k":"d"}
+{"name":"Dragonite","ms":251.125958,"ivs":{"hp":12,"atk":13,"def":14},"nameWeak":false,"t":32.40259199999855,"k":"r","cp":2165,"flags":[],"hpText":"147 \/ 147 HP","ivConfidence":0.9686612053517365,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":147,"current":147},"cpText":"CP2165"}
+{"t":33.002639917016495,"k":"d"}
+{"name":"Dragonite","ms":236.702292,"ivs":{"def":14,"hp":12,"atk":13},"nameWeak":false,"t":32.80262400000356,"k":"r","cp":55,"flags":[],"hpText":"147 \/ 147 HP","ivConfidence":0.9686612053517365,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":147,"current":147},"cpText":"55"}
+{"t":33.40267199999653,"k":"d"}
+{"name":"Dragonite","ms":244.29225,"ivs":{"hp":12,"atk":13,"def":14},"nameWeak":false,"t":33.20265591700445,"k":"r","flags":["cp-unread"],"hpText":"147 \/ 147 HP","ivConfidence":0.9686612053517365,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":147,"current":147},"cpText":"CP2^65"}
+{"ms":8.268208,"ivConfidence":0,"cpText":"","nameText":"","t":33.60268791700946,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":33.802703916997416,"k":"t"}
+{"ms":6.791541,"ivConfidence":0,"cpText":"","nameText":"","t":33.802703916997416,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":34.20273591700243,"k":"d"}
+{"name":"Gengar","ms":237.433792,"ivs":{"def":15,"hp":14,"atk":13},"nameWeak":false,"t":34.002719917014474,"k":"r","cp":2665,"flags":[],"hpText":"129 \/ 129 HP","ivConfidence":0.9688805156482161,"nameText":"Gengar \/","speciesIds":["gengar"],"hp":{"max":129,"current":129},"cpText":"CP2665"}
+{"t":34.60276791700744,"k":"d"}
+{"name":"Gengar","ms":240.676833,"ivs":{"hp":14,"atk":13,"def":15},"nameWeak":false,"t":34.40275199999451,"k":"r","cp":2665,"flags":[],"hpText":"129 \/ 129 HP","ivConfidence":0.9688805156482161,"nameText":"Gengar \/","speciesIds":["gengar"],"hp":{"max":129,"current":129},"cpText":"CP2665"}
+{"t":35.002799999987474,"k":"d"}
+{"name":"Gengar","ms":240.283166,"ivs":{"def":15,"hp":14,"atk":13},"nameWeak":false,"t":34.802783916995395,"k":"r","cp":2665,"flags":[],"hpText":"129 \/ 129 HP","ivConfidence":0.9688805156482161,"nameText":"Gengar \/","speciesIds":["gengar"],"hp":{"max":129,"current":129},"cpText":"CP2665"}
+{"ms":9.039417,"ivConfidence":0,"cpText":"","nameText":"","t":35.20281591700041,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":35.402831999992486,"k":"t"}
+{"ms":8.305125,"ivConfidence":0,"cpText":"","nameText":"","t":35.402831999992486,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":35.8028639999975,"k":"d"}
+{"name":"Zamazenta","ms":251.666625,"ivs":{"hp":11,"atk":13,"def":10},"nameWeak":false,"t":35.602848000009544,"k":"r","cp":2661,"flags":[],"hpText":"135 \/ 135 HP","ivConfidence":0.8999786713172213,"nameText":"Zamazenta \/","speciesIds":["zamazenta_crowned_shield","zamazenta_hero"],"hp":{"max":135,"current":135},"cpText":"CP2661"}
+{"t":36.202895916998386,"k":"d"}
+{"name":"Zamazenta","ms":246.836,"ivs":{"def":10,"hp":11,"atk":13},"nameWeak":false,"t":36.00288000001456,"k":"r","cp":2661,"flags":[],"hpText":"135 \/ 135 HP","ivConfidence":0.8999786713172213,"nameText":"Zamazenta \/","speciesIds":["zamazenta_crowned_shield","zamazenta_hero"],"hp":{"max":135,"current":135},"cpText":"CP2661"}
+{"t":36.6029279170034,"k":"d"}
+{"name":"Zamazenta","ms":249.686625,"ivs":{"hp":11,"atk":13,"def":10},"nameWeak":false,"t":36.402911917015444,"k":"r","cp":2661,"flags":[],"hpText":"135 \/ 135 HP","ivConfidence":0.8999786713172213,"nameText":"Zamazenta \/","speciesIds":["zamazenta_crowned_shield","zamazenta_hero"],"hp":{"max":135,"current":135},"cpText":"CP2661"}
+{"ms":7.280541,"ivConfidence":0,"cpText":"","nameText":"","t":36.80294391699135,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":37.002960000012536,"k":"t"}
+{"ms":7.732458,"ivConfidence":0,"cpText":"","nameText":"","t":37.002960000012536,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":7.989917,"ivConfidence":0,"cpText":"","nameText":"","t":37.20297600000049,"hpText":"","k":"r","flags":["no-hp-bar"]}
+{"k":"d","t":37.6030080000055}
+{"name":"Dragonite","ms":227.456833,"ivs":{"atk":15,"def":12,"hp":10},"nameWeak":false,"t":37.40299191701342,"k":"r","cp":2659,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.879302592604617,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2659"}
+{"t":38.003040000010515,"k":"d"}
+{"name":"Dragonite","ms":259.284333,"ivs":{"hp":10,"atk":15,"def":12},"nameWeak":false,"t":37.80302399999346,"k":"r","cp":59,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.879302592604617,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"59"}
+{"ms":7.285125,"ivConfidence":0,"cpText":"","nameText":"","t":38.20305599999847,"hpText":"","k":"r","flags":["no-hp-bar"]}
+{"ms":8.52025,"ivConfidence":0,"cpText":"","nameText":"","t":38.40307200001553,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":7.0245,"ivConfidence":0,"cpText":"","nameText":"","t":38.60308791699936,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"k":"d","t":39.003120000008494}
+{"name":"Dragonite","ms":243.518208,"ivs":{"atk":10,"def":15,"hp":14},"nameWeak":false,"t":38.803103917016415,"k":"r","cp":2654,"flags":[],"hpText":"148 \/ 148 HP","ivConfidence":0.8721558299217094,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":148,"current":148},"cpText":"CP2654"}
+{"t":39.40315191700938,"k":"d"}
+{"name":"Dragonite","ms":231.792792,"ivs":{"hp":14,"atk":10,"def":15},"nameWeak":false,"t":39.20313591699232,"k":"r","cp":54,"flags":[],"hpText":"148 \/ 148 HP","ivConfidence":0.8721558299217094,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":148,"current":148},"cpText":"CPP*54"}
+{"k":"d","t":39.803183917014394}
+{"name":"Dragonite","ms":245.25475,"ivs":{"atk":10,"def":15,"hp":14},"nameWeak":false,"t":39.60316800000146,"k":"r","cp":54,"flags":[],"hpText":"148 \/ 148 HP","ivConfidence":0.8721558299217094,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":148,"current":148},"cpText":"54"}
+{"ms":7.236125,"ivConfidence":0,"cpText":"","nameText":"","t":40.00319991700235,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"k":"t","t":40.20321599999443}
+{"ms":7.4985,"ivConfidence":0,"cpText":"","nameText":"","t":40.20321599999443,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":40.60324799999944,"k":"d"}
+{"name":"Dragonite","ms":247.546833,"ivs":{"hp":11,"atk":12,"def":14},"nameWeak":false,"t":40.403232000011485,"k":"r","cp":2649,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.9415021946758095,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2649"}
+{"t":41.00328000000445,"k":"d"}
+{"name":"Dragonite","ms":241.593167,"ivs":{"def":14,"hp":11,"atk":12},"nameWeak":false,"t":40.80326391701237,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.9415021946758095,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":""}
+{"t":41.40331191700534,"k":"d"}
+{"name":"Dragonite","ms":233.783208,"ivs":{"hp":11,"atk":12,"def":14},"nameWeak":false,"t":41.20329591698828,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.9415021946758095,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"‡9"}
+{"ms":6.460916,"ivConfidence":0,"cpText":"","nameText":"","t":41.603327916993294,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":7.79725,"ivConfidence":0,"cpText":"","nameText":"","t":41.80334400001448,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":42.00336000000243,"k":"t"}
+{"ms":7.239375,"ivConfidence":0,"cpText":"","nameText":"","t":42.00336000000243,"hpText":"","k":"r","flags":["no-hp-bar"]}
+{"k":"d","t":42.40339200000744}
+{"name":"Dragonite","ms":235.359292,"ivs":{"atk":15,"def":14,"hp":6},"nameWeak":false,"t":42.203375999990385,"k":"r","flags":["cp-unread"],"hpText":"143 \/ 143 HP","ivConfidence":0.9118426565146915,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":143,"current":143},"cpText":"CP264ł"}
+{"t":42.80342391700833,"k":"d"}
+{"name":"Dragonite","ms":235.04775,"ivs":{"hp":6,"atk":15,"def":14},"nameWeak":false,"t":42.6034079999954,"k":"r","flags":["cp-unread"],"hpText":"143 \/ 143 HP","ivConfidence":0.9118426565146915,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":143,"current":143},"cpText":"¢7"}
+{"t":43.20345591701334,"k":"d"}
+{"name":"Dragonite","ms":227.579292,"ivs":{"def":14,"hp":6,"atk":15},"nameWeak":false,"t":43.003439916996285,"k":"r","flags":["cp-unread"],"hpText":"143 \/ 143 HP","ivConfidence":0.9118426565146915,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":143,"current":143},"cpText":"CP>A7"}
+{"ms":7.518916,"ivConfidence":0,"cpText":"","nameText":"","t":43.40347200000542,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":43.60348791698925,"k":"t"}
+{"ms":9.030834,"ivConfidence":0,"cpText":"","nameText":"","t":43.60348791698925,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":44.00351999999839,"k":"d"}
+{"name":"Xerneas","ms":225.994084,"ivs":{"hp":12,"atk":14,"def":10},"nameWeak":false,"t":43.803504000010435,"k":"r","cp":2641,"flags":[],"hpText":"172 \/ 172 HP","ivConfidence":0.8789244120871373,"nameText":"Xerneas \/","speciesIds":["xerneas"],"hp":{"max":172,"current":172},"cpText":"CP 2641"}
+{"t":44.40355191699928,"k":"d"}
+{"name":"Xerneas","ms":239.382459,"ivs":{"def":10,"hp":12,"atk":14},"nameWeak":false,"t":44.20353600001545,"k":"r","cp":2641,"flags":[],"hpText":"172 \/ 172 HP","ivConfidence":0.8789244120871373,"nameText":"Xerneas \/","speciesIds":["xerneas"],"hp":{"max":172,"current":172},"cpText":"c2641"}
+{"t":44.80358391700429,"k":"d"}
+{"name":"Xerneas","ms":246.86925,"ivs":{"def":10,"hp":12,"atk":14},"nameWeak":false,"t":44.603567999991355,"k":"r","flags":["cp-unread"],"hpText":"172 \/ 172 HP","ivConfidence":0.8789244120871373,"nameText":"Xerneas \/","speciesIds":["xerneas"],"hp":{"max":172,"current":172},"cpText":"82641"}
+{"ms":6.8025,"ivConfidence":0,"cpText":"","nameText":"","t":45.00359999999637,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":45.203616000013426,"k":"t"}
+{"ms":7.902375,"ivConfidence":0,"cpText":"","nameText":"","t":45.203616000013426,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":9.1395,"ivConfidence":0,"cpText":"","nameText":"","t":45.40363200000138,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":45.80366391700227,"k":"d"}
+{"name":"Yveltal","ms":243.903583,"ivs":{"hp":10,"atk":14,"def":11},"nameWeak":false,"t":45.603647999989334,"k":"r","cp":2638,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.879302592604617,"nameText":"Yveltal \/","speciesIds":["yveltal"],"hp":{"max":170,"current":170},"cpText":"CP2638"}
+{"t":46.203696000011405,"k":"d"}
+{"name":"Yveltal","ms":259.410958,"ivs":{"def":11,"hp":10,"atk":14},"nameWeak":false,"t":46.00367991699022,"k":"r","flags":["cp-unread"],"hpText":"170 \/ 170 HP","ivConfidence":0.879302592604617,"nameText":"Yveltal \/","speciesIds":["yveltal"],"hp":{"max":170,"current":170},"cpText":".53ờ"}
+{"t":46.60372800001642,"k":"d"}
+{"name":"Yveltal","ms":241.345208,"ivs":{"hp":10,"atk":14,"def":11},"nameWeak":false,"t":46.403711916995235,"k":"r","cp":2638,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.879302592604617,"nameText":"Yveltal \/","speciesIds":["yveltal"],"hp":{"max":170,"current":170},"cpText":"CP2638"}
+{"ms":8.124333,"ivConfidence":0,"cpText":"","nameText":"","t":46.80374400000437,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":47.0037599169882,"k":"t"}
+{"ms":9.696959,"ivConfidence":0,"cpText":"","nameText":"","t":47.0037599169882,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":47.40379199999734,"k":"d"}
+{"name":"Yveltal","ms":250.288,"ivs":{"def":11,"hp":10,"atk":14},"nameWeak":false,"t":47.20377591700526,"k":"r","cp":2638,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.8843371775091455,"nameText":"Yveltal \/","speciesIds":["yveltal"],"hp":{"max":170,"current":170},"cpText":"CP2638"}
+{"t":47.80382400000235,"k":"d"}
+{"name":"Yveltal","ms":233.208542,"ivs":{"hp":10,"atk":14,"def":11},"nameWeak":false,"t":47.603808000014396,"k":"r","cp":38,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.8843371775091455,"nameText":"Yveltal \/","speciesIds":["yveltal"],"hp":{"max":170,"current":170},"cpText":".ó38"}
+{"t":48.20385600000736,"k":"d"}
+{"name":"Yveltal","ms":242.559542,"ivs":{"def":11,"hp":10,"atk":14},"nameWeak":false,"t":48.003839999990305,"k":"r","cp":2638,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.8843371775091455,"nameText":"Yveltal •","speciesIds":["yveltal"],"hp":{"max":170,"current":170},"cpText":"CP2638"}
+{"ms":7.230916,"ivConfidence":0,"cpText":"","nameText":"","t":48.40387199999532,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":48.603888000012375,"k":"t"}
+{"ms":8.008416,"ivConfidence":0,"cpText":"","nameText":"","t":48.603888000012375,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":49.003919999988284,"k":"d"}
+{"name":"Snorlax","ms":243.420792,"ivs":{"hp":13,"atk":15,"def":11},"nameWeak":false,"t":48.803903916996205,"k":"r","cp":2636,"flags":[],"hpText":"246 \/ 246 HP","ivConfidence":0.8843371775091455,"nameText":"Snorlax \/","speciesIds":["snorlax"],"hp":{"max":246,"current":246},"cpText":"CP2636"}
+{"t":49.403951999993296,"k":"d"}
+{"name":"Snorlax","ms":243.254209,"ivs":{"def":11,"hp":13,"atk":15},"nameWeak":false,"t":49.20393600000534,"k":"r","cp":2636,"flags":[],"hpText":"246 \/ 246 HP","ivConfidence":0.8843371775091455,"nameText":"Snorlax \/","speciesIds":["snorlax"],"hp":{"max":246,"current":246},"cpText":"CP2636"}
+{"t":49.80398399999831,"k":"d"}
+{"name":"Snorlax","ms":242.563458,"ivs":{"hp":13,"atk":15,"def":11},"nameWeak":false,"t":49.603968000010354,"k":"r","cp":2636,"flags":[],"hpText":"246 \/ 246 HP","ivConfidence":0.8843371775091455,"nameText":"Snorlax \/","speciesIds":["snorlax"],"hp":{"max":246,"current":246},"cpText":"CP2636"}
+{"ms":7.120459,"ivConfidence":0,"cpText":"","nameText":"","t":50.00400000001537,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":50.2040159169992,"k":"t"}
+{"ms":10.612417,"ivConfidence":0,"cpText":"","nameText":"","t":50.2040159169992,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":4.994334,"ivConfidence":0,"cpText":"","nameText":"","t":50.404031999991275,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":50.80406399999629,"k":"d"}
+{"name":"Xerneas","ms":239.585792,"ivs":{"def":10,"hp":10,"atk":12},"nameWeak":false,"t":50.60404791700421,"k":"r","cp":2611,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.8789244120871373,"nameText":"Xerneas \/","speciesIds":["xerneas"],"hp":{"max":170,"current":170},"cpText":"Ф2611"}
+{"t":51.204095916997176,"k":"d"}
+{"name":"Xerneas","ms":247.958209,"ivs":{"hp":10,"atk":12,"def":10},"nameWeak":false,"t":51.004080000013346,"k":"r","cp":2611,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.8789244120871373,"nameText":"Xerneas \/","speciesIds":["xerneas"],"hp":{"max":170,"current":170},"cpText":"cP2611"}
+{"t":51.60412791700219,"k":"d"}
+{"name":"Xerneas","ms":242.138792,"ivs":{"def":10,"hp":10,"atk":12},"nameWeak":false,"t":51.404111917014234,"k":"r","cp":611,"flags":[],"hpText":"170 \/ 170 HP","ivConfidence":0.8789244120871373,"nameText":"Xerneas \/","speciesIds":["xerneas"],"hp":{"max":170,"current":170},"cpText":"&P?611"}
+{"t":51.80414399999427,"k":"t"}
+{"ms":7.471333,"ivConfidence":0,"cpText":"","nameText":"","t":51.80414399999427,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"ms":8.835167,"ivConfidence":0,"cpText":"","nameText":"","t":52.004160000011325,"hpText":"","k":"r","flags":["no-cp-text"]}
+{"t":52.40419200001634,"k":"d"}
+{"name":"Dragonite","ms":237.274875,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":52.20417599999928,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2591"}
+{"t":52.804223999992246,"k":"d"}
+{"name":"Dragonite","ms":235.131917,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":52.60420800000429,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"TA"}
+{"t":53.204255916993134,"k":"d"}
+{"name":"Dragonite","ms":236.277166,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":53.00423991700518,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"Lơrấd"}
+{"t":53.60428800000227,"k":"d"}
+{"name":"Dragonite","ms":246.817583,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":53.40427191701019,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"ck2591"}
+{"t":54.00432000000728,"k":"d"}
+{"name":"Dragonite","ms":242.419708,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":53.804303999990225,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2591"}
+{"t":54.404352000012295,"k":"d"}
+{"name":"Dragonite","ms":223.609875,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":54.20433591699111,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP TO.X"}
+{"t":54.80438391701318,"k":"d"}
+{"name":"Dragonite","ms":235.527958,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":54.60436800000025,"k":"r","cp":59,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"СР59"}
+{"t":55.204415999993216,"k":"d"}
+{"name":"Dragonite","ms":251.199209,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":55.00440000000526,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"ck2591"}
+{"t":55.604447916994104,"k":"d"}
+{"name":"Dragonite","ms":235.691208,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":55.40443191700615,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2-91"}
+{"t":56.00447991699912,"k":"d"}
+{"name":"Dragonite","ms":240.296625,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":55.80446400001529,"k":"r","cp":91,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CD)'91"}
+{"t":56.40451191700413,"k":"d"}
+{"name":"Dragonite","ms":253.0245,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":56.204495999991195,"k":"r","cp":591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"591"}
+{"t":56.804544000013266,"k":"d"}
+{"name":"Dragonite","ms":248.91875,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":56.60452799999621,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CR2591"}
+{"t":57.204575999989174,"k":"d"}
+{"name":"Dragonite","ms":241.792666,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":57.00456000000122,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":""}
+{"t":57.60460799999419,"k":"d"}
+{"name":"Dragonite","ms":264.241375,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":57.40459200000623,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":""}
+{"t":58.0046399999992,"k":"d"}
+{"name":"Dragonite","ms":239.295458,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":57.804624000011245,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"2591"}
+{"k":"d","t":58.40467200000421}
+{"name":"Dragonite","ms":253.892834,"ivs":{"atk":6,"def":15,"hp":10},"nameWeak":false,"t":58.20465600001626,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2591"}
+{"t":58.804704000009224,"k":"d"}
+{"name":"Dragonite","ms":238.292917,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":58.604687999992166,"k":"r","cp":71,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"71"}
+{"k":"d","t":59.204736000014236}
+{"name":"Dragonite","ms":244.630375,"ivs":{"atk":6,"def":15,"hp":10},"nameWeak":false,"t":59.00471999999718,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"Lơrắd"}
+{"t":59.604767999990145,"k":"d"}
+{"name":"Dragonite","ms":292.638084,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":59.40475200000219,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"ck2591"}
+{"k":"d","t":60.00479999999516}
+{"name":"Dragonite","ms":288.129666,"ivs":{"atk":6,"def":15,"hp":10},"nameWeak":false,"t":59.8047840000072,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2591"}
+{"t":60.404831916996045,"k":"d"}
+{"name":"Dragonite","ms":250.18375,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":60.20481591700809,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"Io.L"}
+{"k":"d","t":60.80486400000518}
+{"name":"Dragonite","ms":242.46325,"ivs":{"atk":6,"def":15,"hp":10},"nameWeak":false,"t":60.604847999988124,"k":"r","cp":591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP≤591"}
+{"t":61.204896000010194,"k":"d"}
+{"name":"Dragonite","ms":236.971958,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":61.004879999993136,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"ck2591"}
+{"t":61.60492800001521,"k":"d"}
+{"name":"Dragonite","ms":229.601417,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":61.404911916994024,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2=91"}
+{"t":62.004959999991115,"k":"d"}
+{"name":"Dragonite","ms":237.540417,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":61.80494400000316,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":""}
+{"t":62.404991916992,"k":"d"}
+{"name":"Dragonite","ms":244.16375,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":62.20497600000817,"k":"r","cp":591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"591"}
+{"k":"d","t":62.80502400000114}
+{"name":"Dragonite","ms":239.609916,"ivs":{"atk":6,"def":15,"hp":10},"nameWeak":false,"t":62.60500791700906,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CR2591"}
+{"t":63.20505591700203,"k":"d"}
+{"name":"Dragonite","ms":242.725833,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":63.005039917014074,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":""}
+{"k":"d","t":63.60508791700704}
+{"name":"Dragonite","ms":227.4585,"ivs":{"atk":6,"def":15,"hp":10},"nameWeak":false,"t":63.40507199999411,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":""}
+{"t":64.00511991701205,"k":"d"}
+{"name":"Dragonite","ms":231.571167,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":63.805103916994995,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"2591"}
+{"t":64.40515199999209,"k":"d"}
+{"name":"Dragonite","ms":242.279459,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":64.20513600000413,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2591"}
+{"t":64.8051839999971,"k":"d"}
+{"name":"Dragonite","ms":236.279792,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":64.60516791700502,"k":"r","cp":71,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"71"}
+{"t":65.20521600000211,"k":"d"}
+{"name":"Dragonite","ms":236.165125,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":65.00520000001416,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":""}
+{"t":65.60524800000712,"k":"d"}
+{"name":"Dragonite","ms":237.54125,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":65.40523191701504,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"ck2591"}
+{"k":"d","t":66.00527991700801}
+{"name":"Dragonite","ms":243.961167,"ivs":{"atk":6,"def":15,"hp":10},"nameWeak":false,"t":65.80526391699095,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2591"}
+{"t":66.40531199998804,"k":"d"}
+{"name":"Dragonite","ms":241.193167,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":66.20529600000009,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP TO."}
+{"k":"d","t":66.80534399999306}
+{"name":"Dragonite","ms":240.433208,"ivs":{"atk":6,"def":15,"hp":10},"nameWeak":false,"t":66.60532791700098,"k":"r","cp":259,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"СP259"}
+{"t":67.20537599999807,"k":"d"}
+{"name":"Dragonite","ms":244.21025,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":67.00535991700599,"k":"r","cp":2591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"ck2591"}
+{"t":67.60540800000308,"k":"d"}
+{"name":"Dragonite","ms":244.601125,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":67.40539200001513,"k":"r","flags":["cp-unread"],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CP2-91"}
+{"t":68.0054400000081,"k":"d"}
+{"name":"Dragonite","ms":237.059917,"ivs":{"def":15,"hp":10,"atk":6},"nameWeak":false,"t":67.80542399999104,"k":"r","cp":91,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"CD}'91"}
+{"t":68.4054720000131,"k":"d"}
+{"name":"Dragonite","ms":240.546041,"ivs":{"hp":10,"atk":6,"def":15},"nameWeak":false,"t":68.20545599999605,"k":"r","cp":591,"flags":[],"hpText":"146 \/ 146 HP","ivConfidence":0.8640529491820033,"nameText":"Dragonite \/","speciesIds":["dragonite"],"hp":{"max":146,"current":146},"cpText":"591"}
+{"t":68.20545599999605,"k":"e","last":58.604687999992166}

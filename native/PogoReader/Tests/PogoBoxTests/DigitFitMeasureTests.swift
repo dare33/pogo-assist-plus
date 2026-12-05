@@ -22,7 +22,7 @@ final class DigitFitMeasureTests: XCTestCase {
         var tally = [Int: (tried: Int, eligible: Int, any: Int, pairs: Int)]()
         var ungated = [Int: (any: Int, pairs: Int)]()   // the same without the tier-1 gate, for the figures the README gives
         // and the other way: the digit pairs of a real misread (true digit 6 read as 5, ...) with the bars read right: how often the unique fit gives the true CP back
-        var misreads = 0, recovered = 0, recoveredEligible = 0
+        var misreads = 0, recovered = 0, recoveredEligible = 0, recoveredWrong = 0, recoveredNothing = 0
         for url in try fixtureLogs() {
             let loaded = try ReplayReadings.load(url: url)
             for row in try sharedEngine.finish(readings: loaded.readings).rows where row.solveStatus == "exact" {
@@ -67,7 +67,7 @@ final class DigitFitMeasureTests: XCTestCase {
                     misreads += 1
                     if Refine.plainFitsNearby([row.speciesId], cp: read, hp: hp, ivs: ivs, gameMaster: gm) { continue }
                     recoveredEligible += 1
-                    if unique(read, ivs, pairsOnly: true) == row.cp { recovered += 1 }
+                    if let u = unique(read, ivs, pairsOnly: true) { if u == row.cp { recovered += 1 } else { recoveredWrong += 1 } } else { recoveredNothing += 1 }
                 } }
             }
         }
@@ -75,13 +75,15 @@ final class DigitFitMeasureTests: XCTestCase {
             print("DIGITFIT bar off by \(size): \(t.tried) cases, C looks at \(t.eligible), unique fit any digit \(t.any), confusion pairs only \(t.pairs)")
         }
         for (size, u) in ungated.sorted(by: { $0.key < $1.key }) { print("DIGITFIT without the tier-1 gate, bar off by \(size): any digit \(u.any), pairs \(u.pairs)") }
-        print("DIGITFIT \(correct) correct rows; \(misreads) pair misreads with the bars right, C looks at \(recoveredEligible), gives the true CP back in \(recovered)")
+        print("DIGITFIT \(correct) correct rows; \(misreads) pair misreads with the bars right, C looks at \(recoveredEligible), gives the true CP back in \(recovered), a different CP in \(recoveredWrong), none in \(recoveredNothing)")
         XCTAssertGreaterThan(tally[1]?.tried ?? 0, 500)
         XCTAssertEqual(tally[1]?.eligible, 0, "a bar one notch off always has a tier-1 explanation, so rule C never looks at it")
-        // a bar two notches off, the rows C looks at: the pairs give a wrong CP in under 1.5% of them (9 of 1233 measured), any digit in 16%
+        // a bar two notches off, the rows C looks at: the pairs give a wrong CP in under 1.5% of them (15 of 1233 measured with nine pairs; 9 with six), any digit in 16%
         XCTAssertLessThanOrEqual(Double(tally[2]?.pairs ?? 0), Double(tally[2]?.eligible ?? 1) * 0.015)
         XCTAssertGreaterThan(Double(tally[2]?.any ?? 0), Double(tally[2]?.eligible ?? 1) * 0.10, "any digit is not tight enough: the reason C takes the pairs only")
-        XCTAssertEqual(recovered, recoveredEligible, "every pair misread C looks at gives the true CP back")
+        // with the six pairs every misread C looked at gave the true CP back (564 of 564); with the nine, 852 of 853 do and none gives a different CP: the one other has no unique fit, so C leaves it for the check
+        XCTAssertEqual(recoveredWrong, 0, "no pair misread C looks at gives a different CP")
+        XCTAssertGreaterThanOrEqual(recovered, recoveredEligible - 1, "all but at most one pair misread C looks at give the true CP back")
         XCTAssertGreaterThan(ungated[1]?.any ?? 0, (ungated[1]?.pairs ?? 0) * 5)
     }
 
@@ -123,5 +125,65 @@ final class DigitFitMeasureTests: XCTestCase {
         print("DIGITFIT A and B, true CP read twice, one frame misread, one bar a notch off: \(cases) cases, wrong CP \(wrongCp), changed (cp-inferred) \(inferred)")
         XCTAssertGreaterThan(cases, 300)
         XCTAssertEqual(wrongCp, 0); XCTAssertEqual(inferred, 0)
+    }
+
+    /// Rule C's path from the row's full-length read: a `no-level-fits` row whose own CP is a short read ("55") beside ONE full-length read ("CP2165"). The worst case for it is a full-length read that is RIGHT and a bar read two
+    /// notches off: whatever C then changes is wrong. Every correct four-digit exact row of the fixtures gets its last two digits as the short read, its true CP as the full-length one, and each bar moved by 1 or 2 (up and down)
+    /// where the moved bars give the true CP at no level. Counted end to end through `Refine.apply`: rows C's full-length-read path changed (its flag names the full read as its source), all of them wrong CPs here.
+    func testHowOftenTheFullLengthReadPathFitsAWrongCp() throws {
+        var cases = [Int: Int](), noFit = [Int: Int](), changed = [Int: Int](), seen = Set<String>()
+        // the control: the bars right and one digit of the full-length read misread as a pair does; the path must give the true CP back
+        var control = 0, controlRecovered = 0, controlWrong = 0
+        func readings(_ row: ScanRow, hp: Int, bars: IVs, reads: [Int]) -> [FrameReading] {
+            reads.enumerated().map { i, cp in
+                var f = FrameReading(frame: "q\(i)", time: Double(i) * 0.4)
+                f.cp = cp; f.cpText = "CP\(cp)"; f.cpReads = [cp]
+                f.name = row.display; f.nameText = row.display; f.nameConfidence = 1; f.nameWeak = false; f.nameAttached = false; f.speciesIds = [row.speciesId]
+                f.hp = HP(current: hp, max: hp); f.hpText = "\(hp) / \(hp) HP"; f.ivs = bars; f.ivConfidence = 0.9
+                return f
+            }
+        }
+        for url in try fixtureLogs() {
+            let loaded = try ReplayReadings.load(url: url)
+            for row in try sharedEngine.finish(readings: loaded.readings).rows where row.solveStatus == "exact" {
+                guard let hp = row.hp, let ivs = row.ivs, let stats = gm.byId[row.speciesId]?.baseStats, row.cp >= 1000, row.cp < 10000 else { continue }
+                guard seen.insert("\(row.speciesId) \(row.cp) \(hp) \(ivs.atk)/\(ivs.def)/\(ivs.hp)").inserted else { continue }
+                let digits = String(row.cp).compactMap { $0.wholeNumberValue }
+                for k in 0..<2 { for pair in Refine.cpDigitConfusions where pair[0] == digits[k] {
+                    var d = digits; d[k] = pair[1]
+                    let misread = d.reduce(0) { $0 * 10 + $1 }
+                    guard Refine.exactLevels(stats, cp: misread, hp: hp, ivs: ivs).isEmpty else { continue }
+                    let rs = readings(row, hp: hp, bars: ivs, reads: [misread, row.cp % 100])
+                    let out = try Refine.apply(to: try sharedEngine.finish(readings: rs), readings: rs, ticks: [], engine: sharedEngine, paging: nil)
+                    control += 1
+                    if out.scan.rows.contains(where: { $0.cp == row.cp && $0.flags.contains("cp-recovered:\(row.cp)-from-\(misread)") }) { controlRecovered += 1 }
+                    else if out.scan.rows.contains(where: { $0.flags.contains { $0.hasPrefix("cp-recovered:") && $0.hasSuffix("-from-\(misread)") } }) { controlWrong += 1 }
+                } }
+                for bar in 0..<3 { for delta in [-2, -1, 1, 2] {
+                    var v = [ivs.atk, ivs.def, ivs.hp]
+                    v[bar] += delta
+                    guard (0...15).contains(v[bar]) else { continue }
+                    let moved = IVs(atk: v[0], def: v[1], hp: v[2])
+                    guard Refine.exactLevels(stats, cp: row.cp, hp: hp, ivs: moved).isEmpty else { continue }
+                    let size = abs(delta)
+                    let rs = readings(row, hp: hp, bars: moved, reads: [row.cp, row.cp % 100])
+                    let base = try sharedEngine.finish(readings: rs)
+                    let out = try Refine.apply(to: base, readings: rs, ticks: [], engine: sharedEngine, paging: nil)
+                    cases[size, default: 0] += 1
+                    if base.rows.count == 1, base.rows[0].flags.contains("no-level-fits"), base.rows[0].cp < 100 { noFit[size, default: 0] += 1 }
+                    if out.scan.rows.contains(where: { $0.flags.contains("cp-recovered:\($0.cp)-from-\(row.cp)") && $0.cp != row.cp }) { changed[size, default: 0] += 1 }
+                } }
+            }
+        }
+        for size in cases.keys.sorted() {
+            print("DIGITFIT full-length-read path, bar off by \(size): \(cases[size]!) cases, \(noFit[size] ?? 0) with the short read as the row's CP and no level fits, wrong CP put in by C \(changed[size] ?? 0)")
+        }
+        print("DIGITFIT full-length-read path control (a pair misread in the first two digits of the full read, bars right): \(control) cases, true CP back in \(controlRecovered), a different CP in \(controlWrong)")
+        XCTAssertGreaterThan(control, 300)
+        XCTAssertGreaterThan(controlRecovered, 300)
+        XCTAssertEqual(controlWrong, 0)
+        XCTAssertGreaterThan(cases[2] ?? 0, 800)
+        XCTAssertEqual(changed[1] ?? 0, 0, "a bar one notch off has a tier-1 explanation: C never looks at it")
+        XCTAssertLessThanOrEqual(Double(changed[2] ?? 0), Double(noFit[2] ?? 1) * 0.02)
     }
 }

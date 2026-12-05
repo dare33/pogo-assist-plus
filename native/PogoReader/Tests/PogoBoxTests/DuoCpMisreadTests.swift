@@ -3,12 +3,12 @@ import XCTest
 @testable import PogoBox
 import PogoReader
 
-/// CP text misread (leading digits lost, one digit swapped) while the HP and the bars were read correctly. Fixtures/duo-cp-misreads are three live scans of one box on the Duo (readings and ticks only,
-/// the replay log shape) and the 28 Pokemon they hold, checked by eye (`duo-truth.json`). Rules A to D: `RefineDigits.swift` and `recoverLeadingDigit`.
+/// CP text misread (leading digits lost, one digit swapped) while the HP and the bars were read correctly. Fixtures/duo-cp-misreads are five live scans of one box on the Duo (readings and ticks only,
+/// the replay log shape; d and e are two more scans of the same box, 5 Dec) and the 28 Pokemon they hold, checked by eye (`duo-truth.json`). Rules A to D: `RefineDigits.swift` and `recoverLeadingDigit`.
 final class DuoCpMisreadTests: XCTestCase {
     private let hint = PagingHint(pagedByCommand: true, expectedPeriod: 1.6, joinExtraSeconds: VoiceCommandFile.joinExtraSeconds)
     private let gm = try! GameMaster.bundled()
-    private let logs = ["duo-scan-a", "duo-scan-b", "duo-scan-c"]
+    private let logs = ["duo-scan-a", "duo-scan-b", "duo-scan-c", "duo-scan-d", "duo-scan-e"]
 
     private func process(_ name: String) throws -> Refine.Refined {
         let loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/\(name).replay.jsonl"))
@@ -80,7 +80,7 @@ final class DuoCpMisreadTests: XCTestCase {
 
     // MARK: all 28 rows
 
-    func testEveryRowOfThe28IsTheTruthInAllThreeScans() throws {
+    func testEveryRowOfThe28IsTheTruthInAllFiveScans() throws {
         let want = try truth().map { key($0.name, $0.cp, $0.hp, $0.ivs) }.sorted()
         XCTAssertEqual(want.count, 28)
         for name in logs {
@@ -106,7 +106,7 @@ final class DuoCpMisreadTests: XCTestCase {
                 XCTAssertTrue(out.scan.review.contains { $0.index == row.index && $0.flags.contains(inferred) })
             }
         }
-        XCTAssertEqual(seen, 4, "rayquaza, zapdos and dragonite in scan c, dragonite in scan b")
+        XCTAssertEqual(seen, 8, "rayquaza, zapdos and dragonite in scan c, dragonite in scan b; rayquaza and a dragonite in scan d, two dragonites in scan e")
     }
 
     /// A row the JavaScript solved exactly is never given another CP by these rules.
@@ -122,6 +122,141 @@ final class DuoCpMisreadTests: XCTestCase {
                 XCTAssertFalse(same?.flags.contains { $0.hasPrefix("cp-recovered:") && !b.flags.contains($0) } ?? false, "\(name): \(b.display) \(b.cp)")
             }
         }
+    }
+
+    // MARK: the two scans of 5 Dec: four rows the first rules missed
+
+    private func refineEdited(_ name: String, _ edit: (inout [FrameReading]) -> Void) throws -> (base: ScanResult, out: Refine.Refined) {
+        var loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/\(name).replay.jsonl"))
+        edit(&loaded.readings)
+        let base = try sharedEngine.finish(readings: loaded.readings)
+        return (base, try Refine.apply(to: base, readings: loaded.readings, ticks: loaded.ticks, engine: sharedEngine, paging: hint))
+    }
+
+    /// The digit 6 read as 8 (Rayquaza "CP4 282", scan d), and as 1 or 4 on the one full-length read of a row whose other read is a short tail ("CP2165" beside "55", "CP2179" beside "79", "CP2459" beside "59"):
+    /// the three new confusion pairs, and rule C's start from the full-length read.
+    func testTheFourRowsOfTheScansOf5DecAreWorkedOut() throws {
+        let cases: [(String, String, Int, IVs, Int, String, Int)] = [
+            ("duo-scan-d", "Rayquaza", 190, IVs(atk: 13, def: 12, hp: 14), 4262, "cp-recovered:4262-from-4282", 4282),
+            ("duo-scan-d", "Dragonite", 147, IVs(atk: 13, def: 14, hp: 12), 2665, "cp-recovered:2665-from-2165", 55),
+            ("duo-scan-e", "Dragonite", 149, IVs(atk: 12, def: 15, hp: 15), 2679, "cp-recovered:2679-from-2179", 79),
+            ("duo-scan-e", "Dragonite", 146, IVs(atk: 15, def: 12, hp: 10), 2659, "cp-recovered:2659-from-2459", 59),
+        ]
+        for (log, name, hp, bars, cp, flag, before) in cases {
+            let r = try process(log)
+            let row = try row(r, name, hp: hp, bars: bars)
+            XCTAssertEqual(row.cp, cp, "\(log) \(name) \(hp)"); XCTAssertEqual(row.solveStatus, "exact")
+            XCTAssertTrue(row.flags.contains(flag), "\(log) \(name): \(row.flags)")
+            XCTAssertTrue(row.needsCheck, "\(log) \(name): \(row.flags)")
+            XCTAssertNotNil(row.checkFlags.first { $0.hasPrefix("cp-inferred:\(cp)-from-") }, "\(log) \(name): \(row.flags)")
+            XCTAssertFalse(row.flags.contains("no-level-fits") || row.flags.contains { $0.hasPrefix("ambiguous-ivs") })
+            // and what the solver alone had: a wrong CP (Rayquaza 4282, the three Dragonites a two-digit tail)
+            let loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/\(log).replay.jsonl"))
+            let base = try sharedEngine.finish(readings: loaded.readings)
+            XCTAssertTrue(base.rows.contains { $0.display == name && $0.hp == hp && $0.cp == before }, "\(log) \(name)")
+        }
+    }
+
+    /// Two DIFFERENT full-length reads ("CP2165" and "CP2465", the row's own CP the tail "55"): which one the swap starts from is not ours to choose, so C's full-length path does nothing.
+    func testTwoDistinctFullLengthReadsChangeNothing() throws {
+        let (base, out) = try refineEdited("duo-scan-d") { rs in
+            let i = rs.firstIndex { $0.hp?.max == 147 && $0.cpText == "CP2165" }!
+            var more = rs[i]; more.frame = "extra1"; more.time = rs[i].time! + 0.05; more.cp = 2465; more.cpText = "CP2465"; more.cpReads = [2465]
+            rs.insert(more, at: i + 1)
+        }
+        let b = try XCTUnwrap(base.rows.first { $0.display == "Dragonite" && $0.hp == 147 })
+        XCTAssertTrue(b.flags.contains("no-level-fits"), "\(b.flags)")
+        XCTAssertLessThan(b.cp, 100)
+        let o = try XCTUnwrap(out.scan.rows.first { $0.display == "Dragonite" && $0.hp == 147 })
+        XCTAssertEqual(o.cp, b.cp); XCTAssertTrue(o.flags.contains("no-level-fits"), "\(o.flags)")
+        XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
+    }
+
+    /// The digit the swap would change is shown by two readings ("CP2165" and the tail "165" both have the 1): not a misread, so C's full-length path does nothing. The real row, without the extra tail, is worked out.
+    func testAFullLengthReadsSwappedDigitSeenTwiceChangesNothing() throws {
+        let (_, out) = try refineEdited("duo-scan-d") { rs in
+            let i = rs.firstIndex { $0.hp?.max == 147 && $0.cpText.hasPrefix("CP2^") }!
+            rs[i].cp = 165; rs[i].cpText = "CP165"; rs[i].cpReads = [165]
+        }
+        let o = try XCTUnwrap(out.scan.rows.first { $0.display == "Dragonite" && $0.hp == 147 })
+        XCTAssertNotEqual(o.cp, 2665)
+        XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
+    }
+
+    /// A Mega row is never changed by these rules: the Mega Staraptor of scan d with its CP read as "CP4882" (a true 3 read as 8) and a short "82" is left as the solver had it.
+    func testAMegaRowIsUntouchedByTheFullLengthPath() throws {
+        let (base, out) = try refineEdited("duo-scan-d") { rs in
+            var first = true
+            for i in rs.indices where rs[i].cp == 4382 && rs[i].name == "Mega Staraptor" {
+                if first { rs[i].cp = 4882; rs[i].cpText = "CP4882"; rs[i].cpReads = [4882]; first = false }
+                else { rs[i].cp = 82; rs[i].cpText = "CP82"; rs[i].cpReads = [82] }
+            }
+        }
+        let b = try XCTUnwrap(base.rows.first { $0.display == "Mega Staraptor" })
+        XCTAssertEqual(b.speciesId, "staraptor_mega")
+        let o = try XCTUnwrap(out.scan.rows.first { $0.display == "Mega Staraptor" })
+        XCTAssertEqual(o.cp, b.cp); XCTAssertEqual(o.solveStatus, b.solveStatus)
+        XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
+    }
+
+    /// B's tail digits: only an unparsed CP text of the row's OWN frames, and only a run of two or more digits that ends the text. In scan d the two unparsed readings of Rayquaza ("CP4.262" and "CP426ą") are
+    /// not frames of its row, so B leaves it (rule C works it out from "4282"); with "CP4.262" among the row's frames the digits {4}{2}{8,6}{2} make 4262; with "CP426ą" there is no tail to read.
+    func testBUsesTheTailDigitsOfAnUnparsedTextOfTheRowsOwnFramesOnly() throws {
+        let loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/duo-scan-d.replay.jsonl"))
+        let base = try sharedEngine.finish(readings: loaded.readings)
+        let at = try XCTUnwrap(base.rows.firstIndex { $0.display == "Rayquaza" })
+        func run(_ add: [FrameReading]) -> ScanRow {
+            var scan = base
+            for r in add { scan.rows[at].frames.append(FrameLabel(frame: r.frame, time: r.time, cp: r.cp, cpText: r.cpText, name: r.name)) }
+            return Refine.digitConsensus(scan, readings: loaded.readings, ticks: loaded.ticks, engine: sharedEngine, gameMaster: gm).scan.rows[at]
+        }
+        let dotted = try XCTUnwrap(loaded.readings.first { $0.cpText == "CP4.262" }), garbled = try XCTUnwrap(loaded.readings.first { $0.cpText == "CP426ą" })
+        XCTAssertEqual(base.rows[at].cp, 4282)
+        let alone = run([])
+        XCTAssertEqual(alone.cp, 4282, "the unparsed readings beside the row are other frames: not used by B")
+        XCTAssertFalse(alone.flags.contains { $0.hasPrefix("cp-recovered") })
+        let garble = run([garbled])
+        XCTAssertEqual(garble.cp, 4282, "its digits do not end the text: no tail")
+        let with = run([dotted])
+        XCTAssertEqual(with.cp, 4262); XCTAssertEqual(with.solveStatus, "exact")
+        XCTAssertTrue(with.flags.contains("cp-recovered:4262-from-4282") && with.flags.contains("cp-inferred:4262-from-4282"), "\(with.flags)")
+    }
+
+    func testTheTailDigitsOfAnUnparsedCpText() {
+        let texts = ["CP4.262", "CP426ą", "CP2^65", "CP 62 ", "CP062", "CP12345", "CP7", "CP4 8", "CP4.262", "4262"]
+        var readings = [FrameReading](), frames = [FrameLabel]()
+        for (i, t) in texts.enumerated() {
+            var r = FrameReading(frame: "t\(i)", time: Double(i)); r.cpText = t
+            readings.append(r); frames.append(FrameLabel(frame: "t\(i)", time: Double(i)))
+        }
+        readings[9].cp = 4262; readings[9].cpReads = [4262]   // a reading that parsed has its CP: no tail
+        var index = [String: Int]()
+        for (i, r) in readings.enumerated() { index[r.frame!] = i }
+        let row = try! XCTUnwrap(sharedEngine.finish(readings: sampleReadings()).rows.first)
+        var r = row; r.frames = frames
+        XCTAssertEqual(Refine.ownTailTexts(r, readings: readings, labelIndex: index), [["262"], ["65"], ["62"], ["62"], ["262"]],
+                       "CP4.262, CP2^65, CP 62, CP062 (leading 0 dropped), CP4.262; not CP426ą, CP12345 (no CP has five digits), CP7, CP4 8 (one digit) or the parsed one")
+    }
+
+    private func sampleReadings() -> [FrameReading] {
+        var f = FrameReading(frame: "s", time: 0)
+        f.cp = 1234; f.cpText = "CP1234"; f.cpReads = [1234]; f.name = "Dragonite"; f.nameText = "Dragonite"; f.nameConfidence = 1; f.nameWeak = false; f.nameAttached = false; f.speciesIds = ["dragonite"]
+        f.hp = HP(current: 100, max: 100); f.hpText = "100 / 100 HP"; f.ivs = IVs(atk: 1, def: 1, hp: 1); f.ivConfidence = 0.9
+        return [f]
+    }
+
+    /// Rule C with a swipe tick inside the row's readings, called directly on the solver's row of the Dragonite "55" beside "CP2165" (two readings, so a tick can lie inside): the full-length path leaves it. Without the tick it takes 2665.
+    func testATickInsideTheRowsReadingsStopsTheFullLengthPath() throws {
+        let loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/duo-scan-d.replay.jsonl"))
+        let base = try sharedEngine.finish(readings: loaded.readings)
+        let at = try XCTUnwrap(base.rows.firstIndex { $0.display == "Dragonite" && $0.hp == 147 })
+        let times = base.rows[at].frames.compactMap(\.time).sorted()
+        XCTAssertGreaterThanOrEqual(times.count, 2)
+        let free = Refine.oneSwappedDigit(base, readings: loaded.readings, ticks: [], engine: sharedEngine, gameMaster: gm).scan.rows[at]
+        XCTAssertEqual(free.cp, 2665); XCTAssertTrue(free.flags.contains("cp-recovered:2665-from-2165"), "\(free.flags)")
+        let tick = (times[0] + times[times.count - 1]) / 2
+        let held = Refine.oneSwappedDigit(base, readings: loaded.readings, ticks: [tick], engine: sharedEngine, gameMaster: gm).scan.rows[at]
+        XCTAssertEqual(held.cp, base.rows[at].cp); XCTAssertTrue(held.flags.contains("no-level-fits"))
     }
 
     // MARK: guards
@@ -206,8 +341,9 @@ final class DuoCpMisreadTests: XCTestCase {
         XCTAssertEqual(o.cp, b.cp); XCTAssertEqual(o.flags, b.flags); XCTAssertEqual(o.solveStatus, b.solveStatus)
     }
 
-    /// A swipe tick inside the row's readings: the readings on its two sides may be two cards, so A, B and C leave the row.
-    func testATickInsideTheRowsReadingsStopsTheRules() throws {
+    /// A swipe tick inside the row's readings: the readings on its two sides may be two cards, so A, B and C leave the row. The one-frame Zapdos (rule C) has no inside and is skipped here; C is covered by
+    /// `testATickInsideTheRowsReadingsStopsTheFullLengthPath` (its two-reading row) instead.
+    func testATickInsideTheRowsReadingsStopsTheRulesForTheRowsWithTwoReadings() throws {
         let loaded = try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/duo-scan-c.replay.jsonl"))
         let base = try sharedEngine.finish(readings: loaded.readings)
         for (name, hp, bars, cp) in [("Rayquaza", 190, IVs(atk: 13, def: 12, hp: 14), 4252), ("Zapdos", 175, IVs(atk: 14, def: 15, hp: 15), 3543), ("Dragonite", 146, IVs(atk: 15, def: 12, hp: 10), 2650)] {
@@ -248,7 +384,8 @@ final class DuoCpMisreadTests: XCTestCase {
     func testAMisreadHpCanMakeRuleCFitAWrongCpButTheRowIsACheck() throws {
         let (_, out) = try synthetic("synthetic-misread-hp")
         let o = try middleRow(out.scan)
-        if o.flags.contains(where: { $0.hasPrefix("cp-inferred") }) { XCTAssertTrue(o.needsCheck) }
+        XCTAssertTrue(o.flags.contains { $0.hasPrefix("cp-inferred") }, "\(o.flags)")
+        XCTAssertTrue(o.needsCheck)
     }
 
     // MARK: the pieces
@@ -256,8 +393,9 @@ final class DuoCpMisreadTests: XCTestCase {
     func testTheSwappedDigitCandidatesAndTheirSupport() {
         XCTAssertTrue(Refine.swappedDigitCandidates(3543, pairsOnly: true).contains(3513), "4 read for a true 1")
         XCTAssertTrue(Refine.swappedDigitCandidates(2650, pairsOnly: true).contains(2659), "0 read for a true 9")
-        XCTAssertFalse(Refine.swappedDigitCandidates(3543, pairsOnly: true).contains(3563), "5 for 6 would be (6, 4): not a pair seen")
-        XCTAssertTrue(Refine.swappedDigitCandidates(3543, pairsOnly: false).contains(3563))
+        XCTAssertTrue(Refine.swappedDigitCandidates(3543, pairsOnly: true).contains(3563), "4 read for a true 6 is a pair since the scans of 5 Dec")
+        XCTAssertFalse(Refine.swappedDigitCandidates(3543, pairsOnly: true).contains(3573), "4 read for a true 7: not a pair seen")
+        XCTAssertTrue(Refine.swappedDigitCandidates(3543, pairsOnly: false).contains(3573))
         XCTAssertTrue(Refine.swappedDigitCandidates(3543, pairsOnly: false).allSatisfy { String($0).count == 4 })
         XCTAssertTrue(Refine.swappedDigitCandidates(1000, pairsOnly: false).allSatisfy { $0 >= 1000 }, "a leading digit is never 0")
         XCTAssertEqual(Refine.digitSupport(2017, changing: 2047, in: [["2017"], ["017"]]), 2)
