@@ -999,6 +999,24 @@ This changes what the extension reads: the stored replay logs and `_out` reading
 affected; of 1,901 distinct CP texts in those logs 13 change number (all `CP/NN`, for example 68 to 768, 10 to 710) and none becomes
 a read or no read.
 
+### A CP that fits the HP and the bars as read beats one that needs them changed (`RefineDigits.swift`, `recoverLeadingDigit`)
+
+On the Duo the CP text is often misread (leading digits dropped, "54" for 2654; one digit swapped, 6 read as 5, 1 as 4, 9 as 0, 4 as 1, 3 as 0 or 8) while the HP and the three bars are read correctly. The decision: a CP that needs the read bars changed or
+thrown away loses to one that fits the HP and the bars exactly as read. The JavaScript tries the equally ranked reads latest first and keeps the first that fits within a notch (`resolveRow`: `tier <= 1`), so a bent read can win over an exact one
+(Dragonite 2650 read once, "CP2659" read once, HP 146, bars 15/12/10: 2650 needs 14/12/10). That is not changed (the app ships the JavaScript bundle); the Swift steps below run last in `Refine.apply`, on the finished rows, only for a row the solver bent
+(`ivs-corrected-from`, `ambiguous-ivs`; C and D also `no-level-fits`) whose bars are settled (not `bars-unsettled`, `ivs-disagree` or `name-low-confidence`) and whose HP was read. A candidate must fit the HP and EXACTLY the read bars (`exactLevels`) on the screen's own species and
+be no higher than the species' top CP; where a rule says unique, exactly one CP at exactly one level. Two fitting candidates: nothing changes. A changed row is solved `exact` (`solvedRow`, `adopting`) and keeps a flag that asks for a check in the game.
+
+- A, `preferFittingRead`, flag `cp-chosen-<fit>-over-<old>`: exactly one OTHER read of the row, as long as the row's CP, fits.
+- B, `digitConsensus`, flag `cp-recovered:<cp>-from-<old>`: at least two different reads; the digits they offer at each place, counted from the right, make at most 64 candidates (Rayquaza read 4252, 262, 1262: {4,1}{2}{5,6}{2}; only 4262 fits HP 190 and 13/12/14).
+- C, `oneSwappedDigit`, same flag: the row's CP with one digit replaced, only by a pair seen in the real scans (true digit, digit read: 6/5, 1/4, 9/0, 4/1, 3/0, 3/8; `cpDigitConfusions`). Only when NO bars within a notch of the read explain the CP at all (`plainFitsNearby` false: Zapdos 3543 / HP 175 / 14/15/15 has 27 sets, none within a notch)
+  and no two readings agree on the digit it would change (Charizard "CP2017" with "017" on the next frame stays 2017: a real 2017, the changed digit 1 is read twice).
+- D, in `recoverLeadingDigit`: a two-digit read may also have lost TWO leading digits (10 to 99 in front). A lone "55" has no 2665 in it, so the digits of the same Pokemon's readings that read no CP number (same name and HP and bars, within 0.85 s outside the row's span, no swipe tick between; "CP8/65" beside the "55") are extra reads (`strayCpReads`).
+
+Why C takes the pairs only and why it takes a row only when no bar within a notch explains the CP, measured in `DigitFitMeasureTests` over every exact row of the replay fixtures (340 distinct Pokemon): move one bar by one notch (1868 cases) and any digit gives a unique wrong fit in 777 (42 %) and the pairs in 67 (3.6 %); the tier-1 test removes all of them (0 of 1868, C never looks at such a row, by construction).
+A bar misread by two notches, which no tier-1 test catches: 1714 cases, C looks at 1233, any digit fits a wrong CP in 201 (16 % of those C looks at), the pairs in 9 (0.7 %). The other way round, the six pairs applied to the true CPs with the bars read right: 682 misreads, C looks at 564 and gives the true CP back in all 564 (the other 118 have a bar set within a notch that fits the wrong CP, and stay for the check).
+Limits: C is a guess from a single read in the worst case, so a changed row is always flagged; a bar misread by two or more notches on a settled read can still produce a wrong CP in about one case in a hundred and fifty; the confusion pairs are the six seen in three scans of one box; D's extra reads come from readings on the same stay that the grouper did not give a CP, so a stay whose other frames show another Pokemon's digits with the same name, HP and bars is a wrong read of the same kind. Tests: `DuoCpMisreadTests` (the four real rows and all 28 rows of three scans against the truth list, the guards), `DigitFitMeasureTests`.
+
 ### Tap files belong to one screen (review fold)
 
 A tap file holds absolute screen points, so it is only safe on the screen it was made for. What the app and the generator do about it:
