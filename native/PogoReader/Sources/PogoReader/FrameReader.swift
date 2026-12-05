@@ -130,6 +130,13 @@ public final class FrameReader {
 
     // MARK: - pixel half
 
+    /// What the CP read is handed: the plain crop, except a figure found by a colour mask (the Mega pink), which goes as black ink on white.
+    private func cpCrop(_ img: RGBAImage, _ r: Rect, _ text: CpText?) -> RGBAImage {
+        let c = crop(img, r)
+        guard let t = text, t.mask != "white", let m = cpMasks.first(where: { $0.name == t.mask }) else { return c }
+        return inkOnWhite(c, mask: m.mask)
+    }
+
     /// Anchors, bars and crops; no text is read. `crops` is nil when the frame is not a settled card.
     public func analyse(_ img: RGBAImage, frame: String? = nil, time: Double? = nil) -> (FrameAnalysis, FrameCrops?) {
         let rect = contentRect(img)
@@ -173,7 +180,7 @@ public final class FrameReader {
             if let c = cpText, c.centred {
                 a.needsText = true; a.hasCpText = true; a.cpOnly = true; a.cpRect = regions.cp
                 let empty = RGBAImage(width: 0, height: 0)
-                return (a, FrameCrops(cp: crop(img, regions.cp), name: empty, nameUp: empty, hp: empty))
+                return (a, FrameCrops(cp: cpCrop(img, regions.cp, cpText), name: empty, nameUp: empty, hp: empty))
             }
             // A stationed Pokémon's card has neither the CP text nor the HP bar. Looked for only then (the other frames
             // pay nothing), and only as a candidate: `complete` needs the name and the "At" line too.
@@ -220,7 +227,7 @@ public final class FrameReader {
         a.sharpness = laplacianVariance(nameCrop)
         a.sharpnessUp = laplacianVariance(upCrop)
         if let result = readBars(img, rect, panel).result { a.ivs = result.ivs; a.ivConfidence = result.confidence; a.fills = result.fills }
-        return (a, FrameCrops(cp: cpText != nil ? crop(img, regions.cp) : nil, name: nameCrop, nameUp: upCrop, hp: crop(img, hpRegion)))
+        return (a, FrameCrops(cp: cpText != nil ? cpCrop(img, regions.cp, cpText) : nil, name: nameCrop, nameUp: upCrop, hp: crop(img, hpRegion)))
     }
 
     // MARK: - text half

@@ -94,6 +94,24 @@ public func crop(_ img: RGBAImage, _ r: PixelRect) -> RGBAImage {
     crop(img, Rect(x: Double(r.x), y: Double(r.y), w: Double(r.w), h: Double(r.h)))
 }
 
+/// The CP crop as Vision is given it: black ink on white where `mask` holds, white elsewhere, for a CP drawn in a colour (the Mega pink).
+/// A pink figure over the Mega aura is read as a different digit about one frame in two by Vision when it is handed the colour crop
+/// (a 3 as an 8, on frames whose digits are plainly legible); the same crop as plain ink on white reads right. The ink is what
+/// `findCpText` found the figure by, but the mask is applied to the whole CP crop, so anything else in the crop that passes the colour test (the aura, a sprite edge) is drawn black too. A white CP is NOT given this: its crop is
+/// left as it is, because the hard mask loses the thin strokes of a white figure that a model overlaps (measured, folded Duo frames).
+public func inkOnWhite(_ img: RGBAImage, mask: ColourMask) -> RGBAImage {
+    var out = img
+    out.bytes.withUnsafeMutableBufferPointer { d in
+        var i = 0
+        while i + 3 < d.count {
+            let v: UInt8 = mask(d[i], d[i + 1], d[i + 2]) ? 0 : 255
+            d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255
+            i += 4
+        }
+    }
+    return out
+}
+
 /// Variance of the 3x3 Laplacian of the luma: higher means sharper. Blurred swipe frames score low.
 public func laplacianVariance(_ img: RGBAImage) -> Double {
     let width = img.width, height = img.height
