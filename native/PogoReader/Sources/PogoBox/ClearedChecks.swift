@@ -27,4 +27,55 @@ extension BoxMerge {
             return r.checkFlags.contains { $0 != "no-level-fits" && !$0.hasPrefix("no-level-fits:") }
         }
     }
+
+    /// What `apply` does with the scanned row at this position, decided from the same pieces `apply` follows: the plan's own new and updated rows, and for a question the answer and
+    /// `effect` (the one decision `apply` and the review card share). The review's Find sheet (`ReviewContext.fate`) and Save's ask about worked-out CPs both read it.
+    public enum RowWrite: Equatable {
+        /// Added to the box as a new entry.
+        case addsEntry
+        /// Its values are written onto this saved entry.
+        case updatesEntry(String)
+        /// Matched to a saved entry that is only marked seen, joined or left alone; or not included; or a part read paired to its saved entry.
+        case marksSeenOnly
+        /// Its question has no answer yet (`apply` refuses until it has).
+        case open
+        /// The plan has no decision for this row.
+        case unplanned
+    }
+
+    public static func rowWrite(_ plan: Plan, resolutions: [Int: Resolution], row i: Int, saved: [String: BoxEntry], gameMaster gm: GameMaster?) -> RowWrite {
+        if plan.new.contains(i) { return .addsEntry }
+        if let u = plan.updated.first(where: { $0.scanned == i }) { return .updatesEntry(u.savedId) }
+        if plan.same.contains(where: { $0.scanned == i }) || plan.partMatches.contains(where: { $0.scanned == i }) { return .marksSeenOnly }
+        guard let u = plan.unsure.first(where: { $0.scanned == i }) else { return .unplanned }
+        switch resolutions[i] {
+        case nil: return .open
+        case .leaveOut?: return .marksSeenOnly
+        case .new?: return u.kind == .megaPair ? .marksSeenOnly : .addsEntry
+        case .existing(let id)?:
+            guard u.kind != .megaPair, let e = saved[id] else { return .marksSeenOnly }
+            switch effect(plan, u, candidate: e, gameMaster: gm) {
+            case .replacesValues, .replacesIVs: return .updatesEntry(id)
+            default: return .marksSeenOnly
+            }
+        }
+    }
+
+    /// The rows still to check after the answers (`rowsToCheck`) with a `cp-inferred` flag that THIS save writes onto the box: Save asks once about these before saving (owner's decision,
+    /// 5 Dec 2026: ask at Save, Save is not held). A row only counts when `apply` puts its flag in the box: added as new (not as a Mega, whose row `asBase` replaces with its base Pokemon's
+    /// without the flag), or written onto a saved entry (`updated` keeps the flag unless a hand correction of the CP is kept). A row paired as Same, one that only marks a saved entry seen,
+    /// one answered "Don't include", and one whose question is still open (Save is blocked then, so none is asked about) never count. `cp-computed` and `cp-recovered` rows never count.
+    public static func inferredCpRowsToSave(_ plan: Plan, resolutions: [Int: Resolution], saved: [BoxEntry], gameMaster gm: GameMaster?) -> [Int] {
+        let byId = Dictionary(saved.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        func carries(_ flags: [String]) -> Bool { flags.contains { $0 == "cp-inferred" || $0.hasPrefix("cp-inferred:") } }
+        return rowsToCheck(plan, resolutions: resolutions).filter { i in
+            let row = plan.scanned[i]
+            guard carries(row.checkFlags) else { return false }
+            switch rowWrite(plan, resolutions: resolutions, row: i, saved: byId, gameMaster: gm) {
+            case .addsEntry: return plan.megaBases[i] == nil
+            case .updatesEntry(let id): return byId[id].map { carries(updated($0, with: row, date: plan.scanDate).row.flags) } ?? false
+            case .marksSeenOnly, .open, .unplanned: return false
+            }
+        }
+    }
 }
