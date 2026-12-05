@@ -193,7 +193,8 @@ final class DigitFitMeasureTests: XCTestCase {
             print("DIGITFIT full-length-read path, \(shape): \(t.cases) cases, \(t.looked) looked at, wrong CP from the full-length read \(t.wrong)")
         }
         XCTAssertGreaterThan(tallies["bars two off, listed pair, 4-digit"]?.looked ?? 0, 400)
-        // three-digit rows are excluded from the path (a three-digit full read is never its start). Counting the flag alone, before the restriction, they showed 7 of 640 (1.09%) wrong with the pairs, 19 with any digit, 1 with the HP; some of those were rule D's own recoveries, which write the same flag
+        // three-digit rows are not taken by this start: nothing real asks for them. Measured with the restriction lifted (rule C alone) they were wrong in 4 of 640 with the pairs (0.63%), 10 of 2048 with any digit and
+        // 1 of 200 with the HP one off, so this assertion is not structurally zero: it fails when the restriction is lifted.
         for (shape, t) in tallies where shape.hasSuffix("3-digit") { XCTAssertEqual(t.wrong, 0, shape) }
         // four-digit rows, bounds just above what was measured (pairs 3 of 1195, any digit 2 of 3139, HP 1 of 281)
         XCTAssertLessThanOrEqual(tallies["bars two off, listed pair, 4-digit"]?.wrong ?? 99, 4)

@@ -157,7 +157,7 @@ extension Refine {
         return (finishedScan(scan, rows: rows), changes)
     }
 
-    /// The one full-length read of a `no-level-fits` row whose own CP is a short read: of the row's own reads, the longest ones (exactly four digits: three-digit full reads measured 1.09% wrong and nothing real asks for them; and longer than the row's CP) when they are all ONE
+    /// The one full-length read of a `no-level-fits` row whose own CP is a short read: of the row's own reads, the longest ones (exactly four digits: three-digit full reads are left out because nothing real asks for them and it removes those cases; measured with the restriction lifted, rule C alone, they came out wrong in 4 of 640 (0.63%) with a listed-pair short read, 10 of 2048 with any digit and 1 of 200 with the HP one off, so the rate is under 1% and is not the reason; and longer than the row's CP) when they are all ONE
     /// distinct number (Dragonite "CP2165" beside a lone "55"). Two different full-length reads, or none, give nil. `recoverLeadingDigit` refuses a row with a read of 1000 or more, so a row with a
     /// four-digit full-length read is never both's; a three-digit full read is D's alone.
     private static func fullLengthRead(_ row: ScanRow, readings: [FrameReading], labelIndex: [String: Int]) -> Int? {
@@ -187,7 +187,7 @@ extension Refine {
     /// pairs `cpDigitConfusions` lists; otherwise any digit. The leading digit is never 0.
     /// Two starts, under the same gates (each evaluated at the read the swap starts from): the row's own CP, and for a `no-level-fits` row whose own CP is a short read, its one full-length read
     /// (`fullLengthRead`: Dragonite "CP2165" beside "55" gives 2665). From the full-length read the answer must also agree with the short CP at its tail (`shortReadAgrees`: Bulbasaur 4003 beside "97" is not 1003).
-    /// When both starts answer and the answers differ, nothing changes. The flag names the read the swap started from.
+    /// When both starts answer and the answers differ, nothing changes (a screen name with several species ids can do it: Aegislash 1109 beside 480). So a three-digit own CP beside a four-digit full read now changes nothing when the two starts disagree, where main took the row-CP answer. The flag names the read the swap started from.
     static func oneSwappedDigit(_ scan: ScanResult, readings: [FrameReading], ticks: [Double] = [], engine: CoreEngine, gameMaster: GameMaster?, pairsOnly: Bool = oneSwappedDigitPairsOnly) -> (scan: ScanResult, changes: [(label: String, detail: String)]) {
         guard let gm = gameMaster else { return (scan, []) }
         let index = labelIndex(readings)

@@ -172,14 +172,18 @@ final class DuoCpMisreadTests: XCTestCase {
         XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
     }
 
-    /// The digit the swap would change is shown by two readings ("CP2165" and the tail "165" both have the 1): not a misread, so C's full-length path does nothing. The real row, without the extra tail, is worked out.
+    /// The digit the swap would change is shown by two readings: the row keeps its four-digit "CP2165" (beside "55"), and the unparsed reading beside it, whose text is "CP2^165" (digits 165, no CP number), shows the same 1
+    /// at the hundreds place. Not a misread, so the support gate of C's full-length start refuses 2665 and the row stays `55 no-level-fits`. The real scan, whose unparsed text is "CP2^65", is worked out (`testTheFourRowsOfTheScansOf5DecAreWorkedOut`).
     func testAFullLengthReadsSwappedDigitSeenTwiceChangesNothing() throws {
-        let (_, out) = try refineEdited("duo-scan-d") { rs in
+        let (base, out) = try refineEdited("duo-scan-d") { rs in
             let i = rs.firstIndex { $0.hp?.max == 147 && $0.cpText.hasPrefix("CP2^") }!
-            rs[i].cp = 165; rs[i].cpText = "CP165"; rs[i].cpReads = [165]
+            XCTAssertNil(rs[i].cp)
+            rs[i].cpText = "CP2^165"
         }
+        let b = try XCTUnwrap(base.rows.first { $0.display == "Dragonite" && $0.hp == 147 })
+        XCTAssertEqual(b.cp, 55); XCTAssertTrue(b.flags.contains("no-level-fits"), "\(b.flags)")
         let o = try XCTUnwrap(out.scan.rows.first { $0.display == "Dragonite" && $0.hp == 147 })
-        XCTAssertNotEqual(o.cp, 2665)
+        XCTAssertEqual(o.cp, 55); XCTAssertTrue(o.flags.contains("no-level-fits"), "\(o.flags)")
         XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
     }
 
@@ -209,20 +213,34 @@ final class DuoCpMisreadTests: XCTestCase {
         XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
     }
 
-    /// A three-digit full read beside a two-digit short read is not C's full-length start (three-digit rows measured 1.09% wrong and nothing real asks for them): the Dragonite of scan d with its "CP2165"
-    /// shortened to "CP165" beside "55" is left as the solver had it.
+    /// A three-digit full read beside a two-digit short read is not C's full-length start. Quaxwell, HP 95, bars 12/15/10 (a bar two notches off, as the measurement does it), true CP 742, read "CP742" then "12" twice: with the
+    /// restriction lifted (`length >= 3`) the start swaps 742 to 762 and the row comes out wrong; with it the row stays `12 no-level-fits`. Measured with the restriction lifted, C alone (the first case found by
+    /// `DigitFitMeasureTests`); that test's three-digit `wrong == 0` assertion is not structurally zero, it fails (4, 10 and 1) when the restriction is lifted.
     func testAThreeDigitFullReadIsLeftAloneByTheFullLengthStart() throws {
-        let (base, out) = try refineEdited("duo-scan-d") { rs in
-            for i in rs.indices where rs[i].hp?.max == 147 && rs[i].cpText == "CP2165" { rs[i].cp = 165; rs[i].cpText = "CP165"; rs[i].cpReads = [165] }
+        let readings: [FrameReading] = [(742, "CP742"), (12, "12"), (12, "12")].enumerated().map { i, r in
+            var f = FrameReading(frame: "q\(i)", time: Double(i) * 0.4)
+            f.cp = r.0; f.cpText = r.1; f.cpReads = [r.0]
+            f.name = "Quaxwell"; f.nameText = "Quaxwell"; f.nameConfidence = 1; f.nameWeak = false; f.nameAttached = false; f.speciesIds = ["quaxwell"]
+            f.hp = HP(current: 95, max: 95); f.hpText = "95 / 95 HP"; f.ivs = IVs(atk: 12, def: 15, hp: 10); f.ivConfidence = 0.9
+            return f
         }
-        let b = try XCTUnwrap(base.rows.first { $0.display == "Dragonite" && $0.hp == 147 })
-        XCTAssertTrue(b.flags.contains("no-level-fits"), "\(b.flags)")
-        let direct = Refine.oneSwappedDigit(base, readings: try ReplayReadings.load(url: Fixture.url("duo-cp-misreads/duo-scan-d.replay.jsonl")).readings.map { r in var r = r; if r.hp?.max == 147 && r.cpText == "CP2165" { r.cp = 165; r.cpText = "CP165"; r.cpReads = [165] }; return r }, ticks: [], engine: sharedEngine, gameMaster: gm)
-        let at = try XCTUnwrap(base.rows.firstIndex { $0.display == "Dragonite" && $0.hp == 147 })
-        XCTAssertEqual(direct.scan.rows[at], base.rows[at], "C leaves the row alone")
-        // (D, which runs first, may still work the row out from the stray "CP2^65" beside it: that is D's, not this start's)
-        let o = try XCTUnwrap(out.scan.rows.first { $0.display == "Dragonite" && $0.hp == 147 })
-        XCTAssertFalse(o.flags.contains { $0.hasSuffix("-from-165") }, "\(o.flags)")
+        let base = try sharedEngine.finish(readings: readings)
+        let b = try XCTUnwrap(base.rows.first)
+        XCTAssertEqual(base.rows.count, 1); XCTAssertEqual(b.cp, 12); XCTAssertTrue(b.flags.contains("no-level-fits"), "\(b.flags)")
+        let out = try Refine.apply(to: base, readings: readings, ticks: [], engine: sharedEngine, paging: nil)
+        let o = try XCTUnwrap(out.scan.rows.first)
+        XCTAssertEqual(o.cp, 12); XCTAssertTrue(o.flags.contains("no-level-fits"), "\(o.flags)")
+        XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
+    }
+
+    /// The full-length start also recovers Moltres "66" beside "4966" (HP 131, bars 15/14/13) in `device-run3-2026-10-02`: 1966, the CP the other device runs read for it (`RoundThirtyTwoPatchTests`, `DeviceRunTests`).
+    func testMoltresSixtySixBesideFortyNineSixtySixIs1966() throws {
+        let loaded = try ReplayReadings.load(url: Fixture.url("device-run3-2026-10-02.replay.jsonl"))
+        let base = try sharedEngine.finish(readings: loaded.readings)
+        let out = try Refine.apply(to: base, readings: loaded.readings, ticks: loaded.ticks, engine: sharedEngine, paging: hint)
+        let m = try XCTUnwrap(out.scan.rows.first { $0.display == "Moltres" && $0.hp == 131 })
+        XCTAssertEqual(m.cp, 1966); XCTAssertTrue(m.flags.contains("cp-recovered:1966-from-4966"), "\(m.flags)")
+        XCTAssertTrue(m.needsCheck)
     }
 
     /// The short read must agree with the tail of the answer, place by place: equal, or a listed misread with the answer's digit the true one.
@@ -234,16 +252,25 @@ final class DuoCpMisreadTests: XCTestCase {
         XCTAssertFalse(Refine.shortReadAgrees(12345, with: 2665))
     }
 
-    /// Sandshrew (bars 0/0/15, HP 116) read 4002 and then 991: the row's own CP gives 994 and the full-length read 1002. With the agreement guard 1002 is already refused ("991" is not the tail of 1002), so the
-    /// answer is the row-CP start's 994, as on main (it is not unchanged: main gives 994 too). Two starts that both answer with different CPs are covered at unit level, because the HP and the bars pin one CP
-    /// per species and no real or invented row here has two surviving answers.
-    func testTwoStartsThatAnswerDifferentlyChangeNothing() throws {
+    /// Sandshrew (bars 0/0/15, HP 116) read 4002 and then 991: the row's own CP gives 994 and the full-length read 1002. The tail check refuses 1002 ("991" is not its tail), so the row-CP start's 994 stands, as on main
+    /// (main gives 994 too). This shows the tail check, not two disagreeing starts: that is `testTwoStartsThatAnswerWithDifferentCpsChangeNothing`.
+    func testTheTailCheckRefusesTheFullLengthAnswerAndTheRowCpStartStands() throws {
         XCTAssertFalse(Refine.shortReadAgrees(991, with: 1002))
         let (_, out) = try refineEdited("synthetic-two-starts-differ") { _ in }
         let o = try XCTUnwrap(out.scan.rows.first)
         XCTAssertEqual(o.cp, 994); XCTAssertTrue(o.flags.contains("cp-recovered:994-from-991"), "\(o.flags)")
         XCTAssertNil(Refine.agreedCp([994, 1002])); XCTAssertEqual(Refine.agreedCp([994, 994]), 994)
         XCTAssertEqual(Refine.agreedCp([1002]), 1002); XCTAssertNil(Refine.agreedCp([]))
+    }
+
+    /// Two starts that both answer, with different CPs. A screen name with several species ids reaches it (Aegislash, ids blade and shield, HP 95, bars 0/0/11): "CP1109" then "CP480". The row-CP start answers 680,
+    /// the full-length start 1139 (its tail 139 agrees with 480: 3 read as 8, 9 as 0, 1 as 4). The answers differ, so the row stays 480.
+    func testTwoStartsThatAnswerWithDifferentCpsChangeNothing() throws {
+        let (base, out) = try refineEdited("synthetic-two-starts-two-answers") { _ in }
+        let b = try XCTUnwrap(base.rows.first), o = try XCTUnwrap(out.scan.rows.first)
+        XCTAssertEqual(b.cp, 480); XCTAssertTrue(b.flags.contains("no-level-fits"), "\(b.flags)")
+        XCTAssertEqual(o.cp, 480); XCTAssertTrue(o.flags.contains("no-level-fits"), "\(o.flags)")
+        XCTAssertFalse(o.flags.contains { $0.hasPrefix("cp-recovered") || $0.hasPrefix("cp-inferred") }, "\(o.flags)")
     }
 
     /// Rule C with a swipe tick inside the row's readings, called directly on the solver's row of the Dragonite "55" beside "CP2165" (two readings, so a tick can lie inside): the full-length path leaves it. Without the tick it takes 2665.
