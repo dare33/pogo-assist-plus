@@ -279,15 +279,16 @@ enum ReviewWording {
 
     // MARK: pieces
 
-    /// What Save asks before saving rows whose CP was worked out (`BoxMerge.inferredCpRowsToSave`): the title, and the message naming up to three of them as the To check page does, then "and N more".
-    static func inferredCpAsk(_ rows: [ScanRow]) -> (title: String, message: String) {
+    /// What Save asks before saving rows whose CP was worked out (`BoxMerge.inferredCpRowsToSave`): the title, the message naming up to three of them as the To check page does then "and N more",
+    /// and the two button labels (singular for one row).
+    static func inferredCpAsk(_ rows: [ScanRow]) -> (title: String, message: String, check: String, save: String) {
         let n = rows.count
         let title = n == 1 ? "1 CP was worked out, not read" : "\(n.formatted()) CPs were worked out, not read"
         var parts = rows.prefix(3).map { "\($0.title) \(cpText($0.cp))" }
         if n > 3 { parts.append("\((n - 3).formatted()) more") }
         let list = parts.count > 1 ? parts.dropLast().joined(separator: ", ") + " and " + parts[parts.count - 1] : parts.joined()
-        let advice = n == 1 ? "Check it in the game, or save it with its check mark." : "Check them in the game, or save them with their check marks."
-        return (title, "\(list). \(advice)")
+        if n == 1 { return (title, "\(list). Check it in the game, or save it with its check mark.", "Check it now", "Save with the check mark") }
+        return (title, "\(list). Check them in the game, or save them with their check marks.", "Check them now", "Save with the check marks")
     }
 
     static func cpText(_ cp: Int) -> String { cp > 0 ? "CP \(cp)" : "CP not known" }

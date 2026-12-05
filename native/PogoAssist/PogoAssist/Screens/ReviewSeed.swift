@@ -3,7 +3,7 @@ import Foundation
 import PogoBox
 import PogoReader
 
-/// A review for screenshots and UI tests, in DEBUG builds only: launch with `-uitest-seed-review <variant>` (`full`, `clean`, `partial`, `megapair`, `inferred` or `stretch`; see the suffixes below).
+/// A review for screenshots and UI tests, in DEBUG builds only: launch with `-uitest-seed-review <variant>` (`full`, `clean`, `partial`, `megapair`, `inferred`, `inferredpass` or `stretch`; see the suffixes below).
 /// The merge is the real one: the fixture is a small saved box and a list of scanned rows, and `BoxMerge.plan` decides what to ask, which is how the
 /// engine's own tests build their cases. Only the scan's `Outcome` is borrowed from the bundled sample scan (it cannot be built outside the engine),
 /// with its rows, unmatched cards and duration replaced by the fixture's.
@@ -24,8 +24,9 @@ extension AppModel {
                 let f = ReviewFixture(gm, variant: String(variant.split(separator: "+").first ?? ""))
                 outcome.scan = ScanResult(rows: f.rows, review: [], unmatched: f.unmatched)
                 outcome.readings = 1686; outcome.duration = 2040; outcome.notices = []
-                let kind: BoxStore.Kind = variant.hasPrefix("partial") ? .partial : .full
-                let plan = BoxMerge.plan(scanned: f.rows, unmatched: f.unmatched, into: f.saved, kind: kind, scanDate: Date(), gameMaster: gm)
+                let isPass = variant.hasPrefix("inferredpass")
+                let kind: BoxStore.Kind = variant.hasPrefix("partial") || isPass ? .partial : .full
+                let plan = BoxMerge.plan(scanned: f.rows, unmatched: f.unmatched, into: f.saved, kind: kind, scanDate: Date(), gameMaster: gm, pass: isPass ? .dynamax : nil)
                 var review = Review(account: name, kind: kind, outcome: outcome, plan: plan, base: f.saved, storageCount: nil, signature: "seed", mergeSeconds: 0.1, paging: variant.hasPrefix("stretch") ? StoredPaging(pagedByCommand: variant.contains("+scancmd") || (variant.contains("+commands") && !variant.contains("+hand"))) : nil, boxSeq: nil)
                 print("seed unsure:", plan.unsure.map { "\($0.scanned):\($0.kind.rawValue):\($0.candidates.count)" }, "new", plan.new.count, "same", plan.same.count, "updated", plan.updated.count)
                 // "<variant>+answered": every question already answered (its one saved candidate, else "new"), to look at the answered state without tapping through.
@@ -89,6 +90,14 @@ struct ReviewFixture {
             for i in (variant == "stretchlead" ? [19] : []) + [25, 33, 34, 41, 50, 52] {
                 if let u = try? JSONDecoder().decode(Unmatched.self, from: Data(#"{"frame":"r\#(i * 3 + 1)","name":"Pidgey","hp":40,"cpOptions":[],"frames":1,"reason":"cp-not-read"}"#.utf8)) { unmatched.append(u) }
             }
+            for i in rows.indices { rows[i].index = i + 1 }
+            return
+        }
+        if variant == "inferredpass" {
+            // A Dynamax pass of rows the empty box lacks (so Save also asks "Was this a dynamax search?") with one worked-out CP: the ask about it comes first, then the search question.
+            rows = []; saved = []
+            rows.append(row("dragonite", cp: 2665, hp: 160, ivs: iv(14, 13, 12), flags: ["cp-inferred:2665-from-265"]))
+            rows.append(row("meltan", cp: 421, hp: 70, ivs: iv(3, 7, 12))); rows.append(row("combee", cp: 120, hp: 40, ivs: iv(9, 9, 9)))
             for i in rows.indices { rows[i].index = i + 1 }
             return
         }

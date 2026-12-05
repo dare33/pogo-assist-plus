@@ -90,10 +90,12 @@ final class ReviewDerived {
     /// The rows with a check before any answer, to count what the answers cleared.
     private let rowsWithoutAnswers: Int
     private let plan: BoxMerge.Plan
+    private let base: [BoxEntry]
 
     private init(_ review: AppModel.Review) {
         planToken = review.planToken
         plan = review.plan
+        base = review.base
         saved = Dictionary(review.base.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let gm = try? GameMaster.bundled()
         self.gm = gm
@@ -104,6 +106,7 @@ final class ReviewDerived {
     }
 
     private var checkMemo = Memo<[Int: BoxMerge.Resolution], (rows: [Int], cleared: Int, groups: [ReviewCheckGroup])>()
+    private var inferredMemo = Memo<[Int: BoxMerge.Resolution], [Int]>()
     private var goneMemo = Memo<[Int: BoxMerge.Resolution], BoxMerge.GoneReport>()
     private struct PreviewKey: Equatable { var resolutions: [Int: BoxMerge.Resolution]; var marked: Set<String> }
     private var previewMemo = Memo<PreviewKey, SavePreview>()
@@ -118,6 +121,11 @@ final class ReviewDerived {
             let rows = engine.filter { !leftOut.contains($0) }
             return (rows, max(0, rowsWithoutAnswers - engine.count), ReviewCheckGroup.groups(plan, rows: rows, cleared: cleared))
         }
+    }
+
+    /// The rows Save asks about (`BoxMerge.inferredCpRowsToSave`): worked-out CPs this save writes onto the box.
+    func inferredCpRows(_ resolutions: [Int: BoxMerge.Resolution]) -> [Int] {
+        inferredMemo.get(resolutions) { BoxMerge.inferredCpRowsToSave(plan, resolutions: resolutions, saved: base, gameMaster: gm) }
     }
 
     func goneReport(_ resolutions: [Int: BoxMerge.Resolution]) -> BoxMerge.GoneReport {
@@ -219,6 +227,8 @@ struct ReviewContext {
     var toCheck: [Int] { derived.check(review.resolutions).rows }
     var clearedByAnswers: Int { derived.check(review.resolutions).cleared }
     var checkGroups: [ReviewCheckGroup] { derived.check(review.resolutions).groups }
+    /// The worked-out CPs Save would write, which it asks about once before saving.
+    var inferredCpRows: [Int] { derived.inferredCpRows(review.resolutions) }
     var goneReport: BoxMerge.GoneReport { derived.goneReport(review.resolutions) }
     var savePreview: SavePreview { derived.preview(review.resolutions, marked: review.markedForRemoval) }
 
@@ -232,19 +242,11 @@ struct ReviewContext {
 
     /// What Save does with the row at this position of the scan, for the Find sheet (see `SaveFate`).
     func fate(of scanned: Int) -> SaveFate {
-        if plan.new.contains(scanned) || plan.updated.contains(where: { $0.scanned == scanned }) { return .values }
-        if plan.same.contains(where: { $0.scanned == scanned }) || plan.partMatches.contains(where: { $0.scanned == scanned }) { return .notSaved }
-        guard let u = unsure(scanned) else { return .unknown }
-        switch resolution(scanned) {
-        case nil: return .undecided
-        case .leaveOut?: return .notSaved
-        case .new?: return u.kind == .megaPair ? .notSaved : .values
-        case .existing(let id)?:
-            guard u.kind != .megaPair, let e = saved[id] else { return .notSaved }
-            switch BoxMerge.effect(plan, u, candidate: e, gameMaster: gm) {
-            case .replacesValues, .replacesIVs: return .values
-            default: return .notSaved
-            }
+        switch BoxMerge.rowWrite(plan, resolutions: review.resolutions, row: scanned, saved: saved, gameMaster: gm) {
+        case .addsEntry, .updatesEntry: return .values
+        case .marksSeenOnly: return .notSaved
+        case .open: return .undecided
+        case .unplanned: return .unknown
         }
     }
 }

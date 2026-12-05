@@ -81,7 +81,8 @@ final class AppModel: ObservableObject {
         var wasPass: Bool { plan.pass != nil || droppedPass }
         var askingSearch = false
         /// Save asks once before saving rows whose CP was worked out, not read (`BoxMerge.inferredCpRowsToSave`). `inferredCpAsked`: the person chose either button (cancelling does not count), so the
-        /// review does not ask again. It is kept when the review is worked out again (`setReviewKind`, `refreshReview`): the scanned rows do not change, only how they merge.
+        /// review does not ask again. It is kept when the review is worked out again: `setReviewKind` and `refreshReview` copy the review, and for a saved scan read again `refreshReview` hands it
+        /// to `rereadScan(id:inferredCpAsked:)`, which builds a new review of the same scan (same rows, only the merge differs). It is not kept if that re-read fails and is retried.
         var inferredCpAsked = false
         var askingInferredCp = false
         /// The extension ended this scan itself because the end of the list was reached.
@@ -1548,7 +1549,7 @@ final class AppModel: ObservableObject {
         if let why = saveBlocker(r) { message = why; return }
         if r.importPrepared != nil { await saveImport(r); return }
         // Rows whose CP was worked out are saved with their check marks; ask once first (a screenshot import cannot have them: it never runs the CP refinement). Save is not held.
-        if !r.inferredCpAsked, !BoxMerge.inferredCpRowsToSave(r.plan, resolutions: r.resolutions).isEmpty {
+        if !r.inferredCpAsked, !ReviewContext(r).inferredCpRows.isEmpty {
             var asking = r; asking.askingInferredCp = true
             flow = .review(asking)
             return
@@ -1596,7 +1597,7 @@ final class AppModel: ObservableObject {
 
     /// Work the merge out again against the box as it is now (after the box changed under an open review); the answers start over.
     private func refreshReview(_ r: Review) async {
-        if let plan = r.reread { flow = .idle; rereadScan(id: plan.scan.id); return }
+        if let plan = r.reread { flow = .idle; rereadScan(id: plan.scan.id, inferredCpAsked: r.inferredCpAsked); return }
         if let p = r.importPrepared { flow = .idle; await screenshots.review(batch: p.manifest.batchId); return }
         let lib = library, rows = r.outcome.scan.rows, unmatched = r.outcome.scan.unmatched, kind = r.kind, date = r.plan.scanDate, a = r.account, pass = r.plan.pass
         do {
@@ -1638,7 +1639,7 @@ final class AppModel: ObservableObject {
     /// screen; nothing changes until Save, and Discard changes nothing.
     func rereadScan(_ scan: BoxStore.Summary) { rereadScan(id: scan.id) }
 
-    func rereadScan(id: String) {
+    func rereadScan(id: String, inferredCpAsked: Bool = false) {
         guard let a = account, !isReviewing, boxProblem == nil else { return }
         sheet = nil
         flow = .processing("Reading the saved scan again")
@@ -1652,8 +1653,10 @@ final class AppModel: ObservableObject {
                     let merge = BoxMerge.plan(scanned: outcome.scan.rows, unmatched: outcome.scan.unmatched, into: plan.baseEntries, kind: plan.scan.kind, scanDate: plan.scan.scanDate, gameMaster: try .bundled(), pass: ScanPass(stored: plan.scan.pass))
                     return (plan, outcome, merge, Date().timeIntervalSince(t), try lib.current(account: a)?.seq)
                 }
-                flow = .review(Review(account: a, kind: plan.scan.kind, outcome: outcome, plan: merge, base: plan.baseEntries, storageCount: plan.scan.storageCount, signature: signature,
-                                      mergeSeconds: seconds, paging: plan.scan.paging, frame: plan.scan.frame, reread: plan, boxSeq: seq))
+                var review = Review(account: a, kind: plan.scan.kind, outcome: outcome, plan: merge, base: plan.baseEntries, storageCount: plan.scan.storageCount, signature: signature,
+                                    mergeSeconds: seconds, paging: plan.scan.paging, frame: plan.scan.frame, reread: plan, boxSeq: seq)
+                review.inferredCpAsked = inferredCpAsked
+                flow = .review(review)
             } catch {
                 flow = .failed(message: Self.plain(error), signature: signature)
             }

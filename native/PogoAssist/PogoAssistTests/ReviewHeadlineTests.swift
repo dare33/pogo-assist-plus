@@ -40,26 +40,42 @@ final class InferredCpAskTests: XCTestCase {
         ScanRow(index: 1, name: name, display: name, form: "", speciesId: name.lowercased(), dex: nil, cp: cp, hp: 100, ivs: nil, ivsRead: nil, ivsGuess: nil,
                 level: nil, levelMax: nil, dust: nil, solveStatus: "exact", flags: ["cp-inferred:\(cp)-from-\(cp / 10)"], frames: [])
     }
-    private let rows = [("Dragonite", 2665), ("Rayquaza", 4262), ("Garchomp", 3100), ("Snorlax", 2410), ("Pidgey", 301)].map { ($0.0, $0.1) }
-    private func ask(_ n: Int) -> (title: String, message: String) { ReviewWording.inferredCpAsk(rows.prefix(n).map { row($0.0, $0.1) }) }
+    private let rows = [("Dragonite", 2665), ("Rayquaza", 4262), ("Garchomp", 3100), ("Snorlax", 2410), ("Pidgey", 301)]
+    private func ask(_ n: Int) -> (title: String, message: String, check: String, save: String) { ReviewWording.inferredCpAsk(rows.prefix(n).map { row($0.0, $0.1) }) }
+    private let plural = "Check them in the game, or save them with their check marks."
 
     func testOne() {
-        XCTAssertEqual(ask(1).title, "1 CP was worked out, not read")
-        XCTAssertEqual(ask(1).message, "Dragonite CP 2665. Check it in the game, or save it with its check mark.")
+        let a = ask(1)
+        XCTAssertEqual(a.title, "1 CP was worked out, not read")
+        XCTAssertEqual(a.message, "Dragonite CP 2665. Check it in the game, or save it with its check mark.")
+        XCTAssertEqual(a.check, "Check it now"); XCTAssertEqual(a.save, "Save with the check mark")
     }
 
     func testTwo() {
-        XCTAssertEqual(ask(2).title, "2 CPs were worked out, not read")
-        XCTAssertEqual(ask(2).message, "Dragonite CP 2665 and Rayquaza CP 4262. Check them in the game, or save them with their check marks.")
+        let a = ask(2)
+        XCTAssertEqual(a.title, "2 CPs were worked out, not read")
+        XCTAssertEqual(a.message, "Dragonite CP 2665 and Rayquaza CP 4262. \(plural)")
+        XCTAssertEqual(a.check, "Check them now"); XCTAssertEqual(a.save, "Save with the check marks")
     }
 
     func testThree() {
-        XCTAssertEqual(ask(3).title, "3 CPs were worked out, not read")
-        XCTAssertEqual(ask(3).message, "Dragonite CP 2665, Rayquaza CP 4262 and Garchomp CP 3100. Check them in the game, or save them with their check marks.")
+        let a = ask(3)
+        XCTAssertEqual(a.title, "3 CPs were worked out, not read")
+        XCTAssertEqual(a.message, "Dragonite CP 2665, Rayquaza CP 4262 and Garchomp CP 3100. \(plural)")
+        XCTAssertEqual(a.check, "Check them now"); XCTAssertEqual(a.save, "Save with the check marks")
     }
 
-    func testFiveListsThreeThenAndTwoMore() {
-        XCTAssertEqual(ask(5).title, "5 CPs were worked out, not read")
-        XCTAssertEqual(ask(5).message, "Dragonite CP 2665, Rayquaza CP 4262, Garchomp CP 3100 and 2 more. Check them in the game, or save them with their check marks.")
+    func testFourListsThreeThenOneMore() {
+        let a = ask(4)
+        XCTAssertEqual(a.title, "4 CPs were worked out, not read")
+        XCTAssertEqual(a.message, "Dragonite CP 2665, Rayquaza CP 4262, Garchomp CP 3100 and 1 more. \(plural)")
+        XCTAssertEqual(a.check, "Check them now"); XCTAssertEqual(a.save, "Save with the check marks")
+    }
+
+    func testFiveListsThreeThenTwoMore() {
+        let a = ask(5)
+        XCTAssertEqual(a.title, "5 CPs were worked out, not read")
+        XCTAssertEqual(a.message, "Dragonite CP 2665, Rayquaza CP 4262, Garchomp CP 3100 and 2 more. \(plural)")
+        XCTAssertEqual(a.check, "Check them now"); XCTAssertEqual(a.save, "Save with the check marks")
     }
 }
