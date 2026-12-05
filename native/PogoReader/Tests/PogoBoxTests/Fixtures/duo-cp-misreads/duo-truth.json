@@ -1,0 +1,285 @@
+{
+ "note": "The 28 Pokemon of the three Duo scans in this folder, in scan order of the first, checked by eye against the video. The three CP 2665 rows come in a different order in the other scans.",
+ "rows": [
+  {
+   "name": "Mega Staraptor",
+   "cp": 4382,
+   "hp": 176,
+   "ivs": {
+    "atk": 15,
+    "def": 15,
+    "hp": 14
+   }
+  },
+  {
+   "name": "Rayquaza",
+   "cp": 4262,
+   "hp": 190,
+   "ivs": {
+    "atk": 13,
+    "def": 12,
+    "hp": 14
+   }
+  },
+  {
+   "name": "Rhyperior",
+   "cp": 4127,
+   "hp": 220,
+   "ivs": {
+    "atk": 12,
+    "def": 13,
+    "hp": 12
+   }
+  },
+  {
+   "name": "Zapdos",
+   "cp": 3513,
+   "hp": 175,
+   "ivs": {
+    "atk": 14,
+    "def": 15,
+    "hp": 15
+   }
+  },
+  {
+   "name": "Gardevoir",
+   "cp": 3429,
+   "hp": 152,
+   "ivs": {
+    "atk": 12,
+    "def": 14,
+    "hp": 13
+   }
+  },
+  {
+   "name": "Machamp",
+   "cp": 3417,
+   "hp": 185,
+   "ivs": {
+    "atk": 15,
+    "def": 12,
+    "hp": 14
+   }
+  },
+  {
+   "name": "Cinderace",
+   "cp": 3192,
+   "hp": 166,
+   "ivs": {
+    "atk": 15,
+    "def": 15,
+    "hp": 15
+   }
+  },
+  {
+   "name": "Weavile",
+   "cp": 3136,
+   "hp": 148,
+   "ivs": {
+    "atk": 15,
+    "def": 14,
+    "hp": 11
+   }
+  },
+  {
+   "name": "Blissey",
+   "cp": 3036,
+   "hp": 429,
+   "ivs": {
+    "atk": 12,
+    "def": 13,
+    "hp": 15
+   }
+  },
+  {
+   "name": "Lucario",
+   "cp": 3000,
+   "hp": 154,
+   "ivs": {
+    "atk": 14,
+    "def": 13,
+    "hp": 12
+   }
+  },
+  {
+   "name": "Dialga",
+   "cp": 2902,
+   "hp": 147,
+   "ivs": {
+    "atk": 13,
+    "def": 14,
+    "hp": 13
+   }
+  },
+  {
+   "name": "Dialga",
+   "cp": 2826,
+   "hp": 144,
+   "ivs": {
+    "atk": 15,
+    "def": 10,
+    "hp": 11
+   }
+  },
+  {
+   "name": "Dialga",
+   "cp": 2820,
+   "hp": 145,
+   "ivs": {
+    "atk": 15,
+    "def": 14,
+    "hp": 15
+   }
+  },
+  {
+   "name": "Dragonite",
+   "cp": 2679,
+   "hp": 149,
+   "ivs": {
+    "atk": 12,
+    "def": 15,
+    "hp": 15
+   }
+  },
+  {
+   "name": "Gengar",
+   "cp": 2665,
+   "hp": 129,
+   "ivs": {
+    "atk": 13,
+    "def": 15,
+    "hp": 14
+   }
+  },
+  {
+   "name": "Dragonite",
+   "cp": 2665,
+   "hp": 147,
+   "ivs": {
+    "atk": 13,
+    "def": 14,
+    "hp": 12
+   }
+  },
+  {
+   "name": "Yveltal",
+   "cp": 2665,
+   "hp": 170,
+   "ivs": {
+    "atk": 14,
+    "def": 15,
+    "hp": 10
+   }
+  },
+  {
+   "name": "Zamazenta",
+   "cp": 2661,
+   "hp": 135,
+   "ivs": {
+    "atk": 13,
+    "def": 10,
+    "hp": 11
+   }
+  },
+  {
+   "name": "Dragonite",
+   "cp": 2659,
+   "hp": 146,
+   "ivs": {
+    "atk": 15,
+    "def": 12,
+    "hp": 10
+   }
+  },
+  {
+   "name": "Dragonite",
+   "cp": 2654,
+   "hp": 148,
+   "ivs": {
+    "atk": 10,
+    "def": 15,
+    "hp": 14
+   }
+  },
+  {
+   "name": "Dragonite",
+   "cp": 2649,
+   "hp": 146,
+   "ivs": {
+    "atk": 12,
+    "def": 14,
+    "hp": 11
+   }
+  },
+  {
+   "name": "Dragonite",
+   "cp": 2647,
+   "hp": 143,
+   "ivs": {
+    "atk": 15,
+    "def": 14,
+    "hp": 6
+   }
+  },
+  {
+   "name": "Xerneas",
+   "cp": 2641,
+   "hp": 172,
+   "ivs": {
+    "atk": 14,
+    "def": 10,
+    "hp": 12
+   }
+  },
+  {
+   "name": "Yveltal",
+   "cp": 2638,
+   "hp": 170,
+   "ivs": {
+    "atk": 14,
+    "def": 11,
+    "hp": 10
+   }
+  },
+  {
+   "name": "Yveltal",
+   "cp": 2638,
+   "hp": 170,
+   "ivs": {
+    "atk": 14,
+    "def": 11,
+    "hp": 10
+   }
+  },
+  {
+   "name": "Snorlax",
+   "cp": 2636,
+   "hp": 246,
+   "ivs": {
+    "atk": 15,
+    "def": 11,
+    "hp": 13
+   }
+  },
+  {
+   "name": "Xerneas",
+   "cp": 2611,
+   "hp": 170,
+   "ivs": {
+    "atk": 12,
+    "def": 10,
+    "hp": 10
+   }
+  },
+  {
+   "name": "Dragonite",
+   "cp": 2591,
+   "hp": 146,
+   "ivs": {
+    "atk": 6,
+    "def": 15,
+    "hp": 10
+   }
+  }
+ ]
+}
