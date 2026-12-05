@@ -20,7 +20,7 @@ private func isSpace(_ c: Character) -> Bool { c.isWhitespace }
 ///   letter token and are no read, never 990 or 200;
 /// - two digit groups join only as a thousands split, one digit then exactly three ("CP4 262" is 4262,
 ///   "CP2 008" is 2008), the first attached to a CP-like prefix or alone; anything else with two groups
-///   ("CP1 6", "CP1S 66", "CP1234 5") is no read;
+///   ("CP1 6", "CP1S 66", "CP1234 5") is no read; the same split written with a dot is a read only as a single token with a letters-only label ("CP4.262", `dotThousandsCp`);
 /// - a letter or separator between digits is no read ("1A86", "CP 1A86", "2.641", "CP 2,641", "CP²641"), except
 ///   one leading digit that is a misread C or the O of an "op" label (0, 5, 6 or 8) followed by exactly one letter: "5p2641", "8p2611", "op2614" (any
 ///   letter, figure of three digits or more) and "5p86" (a P, a figure of two digits); "5pX2641" and "1A862" are not;
@@ -30,6 +30,7 @@ private func isSpace(_ c: Character) -> Bool { c.isWhitespace }
 /// - fewer than two digits are no read.
 public func parseCp(_ text: String) -> Int? {
     if let v = slashSevenCp(text) { return v }
+    if let v = dotThousandsCp(text) { return v }
     let raw = text.split(whereSeparator: { isSpace($0) }).map { Array($0) }
     let tokens: [[Character]] = raw.map { tok in
         tok.contains(where: isAsciiDigit) ? tok.map { ($0 == "O" || $0 == "o") ? "0" : $0 } : tok
@@ -66,6 +67,19 @@ public func parseCp(_ text: String) -> Int? {
     if digits.count < 2 || digits.count > 4 || digits[0] == "0" { return nil }
     guard let value = Int(String(digits)), value >= 10 else { return nil }
     return value
+}
+
+/// Vision writes the thousands split of a CP with a dot as well as a space ("CP4.262" for 4262, Duo scan of 5 Dec). The same narrow shape as the space split, in the last token: a label of letters
+/// only, ONE digit, a single ".", exactly three digits and nothing after. "CP4.26", "CP42.62", "CP4.2620", "4.262" (no label), "CP 4.262" and "CP4,262" are not (the comma stays no read, as
+/// "CP 2,641" always was: no scan has shown one, and a comma is as likely a misread digit as a split).
+func dotThousandsCp(_ text: String) -> Int? {
+    guard let token = text.split(whereSeparator: { isSpace($0) }).last.map({ Array($0) }), token.count >= 6 else { return nil }
+    let figure = token.suffix(5)
+    let label = token.dropLast(5)
+    let f = Array(figure)
+    guard !label.isEmpty, label.allSatisfy({ isAsciiLetter($0) }), isAsciiDigit(f[0]), f[1] == ".",
+          isAsciiDigit(f[2]), isAsciiDigit(f[3]), isAsciiDigit(f[4]), f[0] != "0" else { return nil }
+    return Int(String([f[0], f[2], f[3], f[4]]))
 }
 
 /// Vision reads a leading 7 of the CP as "/" ("CP/68" for 768, device run 8): the label "CP" (either case), optional spaces, a "/",

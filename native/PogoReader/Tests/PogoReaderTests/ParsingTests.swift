@@ -106,4 +106,20 @@ final class ParsingTests: XCTestCase {
         let back = try JSONDecoder().decode(FrameReading.self, from: JSONEncoder().encode(r))
         XCTAssertEqual(back, r)
     }
+
+    /// Vision writes a thousands split with a dot as well as a space (Duo scan of 5 Dec: "CP4.262" for 4262). Only the narrow shape of the space split: a letters-only label stuck to ONE digit, a single dot, exactly
+    /// three digits, nothing after. The comma stays no read, as "CP 2,641" always was.
+    func testParseCpTakesAThousandsSplitWrittenWithADot() {
+        XCTAssertEqual(parseCp("CP4.262"), 4262)
+        XCTAssertEqual(parseCp("cp2.008"), 2008)
+        XCTAssertEqual(parseCp("i CP4.262"), 4262)
+        XCTAssertEqual(parseCp("CP4.262 "), 4262)
+        XCTAssertTrue(cpReadHasValidShape("CP4.262"))
+        for no in ["CP4.26", "CP42.62", "CP4.2620", "4.262", "2.641", "CP 4.262", "CP4,262", "CP 2,641", "CP4.2 62", "CP4..262", "CP4.26a", "CP4.262a", "CP0.262", "CP1.2O2", "5p4.262", "CP4.²62"] {
+            XCTAssertNil(parseCp(no), no)
+        }
+        // the figure without a dot is untouched
+        XCTAssertEqual(parseCp("CP4 262"), 4262)
+        XCTAssertEqual(parseCp("CP4262"), 4262)
+    }
 }
