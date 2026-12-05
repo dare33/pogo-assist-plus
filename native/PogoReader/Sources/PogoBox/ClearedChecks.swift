@@ -27,4 +27,14 @@ extension BoxMerge {
             return r.checkFlags.contains { $0 != "no-level-fits" && !$0.hasPrefix("no-level-fits:") }
         }
     }
+
+    /// The rows Save would put in the box whose CP was worked out from the HP and the bars (a `cp-inferred` check flag): the rows still to check after the answers (`rowsToCheck`), less
+    /// those answered "Don't include", which the To check page leaves out too (they will not be in the box). `cp-computed` and `cp-recovered` rows never count. Save asks once about
+    /// these before saving (owner's decision, 5 Dec 2026: ask at Save, Save is not held).
+    public static func inferredCpRowsToSave(_ plan: Plan, resolutions: [Int: Resolution]) -> [Int] {
+        let leftOut = Set(plan.unsure.filter { resolutions[$0.scanned] == .leaveOut }.map(\.scanned))
+        return rowsToCheck(plan, resolutions: resolutions).filter { i in
+            !leftOut.contains(i) && plan.scanned[i].checkFlags.contains { $0 == "cp-inferred" || $0.hasPrefix("cp-inferred:") }
+        }
+    }
 }
