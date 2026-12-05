@@ -37,7 +37,7 @@ public enum Refine {
     public static let swipeGapMaxSeconds = 1.25
 
     public struct Change: Equatable {
-        public enum Kind: String { case twinSplit, hiddenCP, duplicateDropped, timingSplit, fragmentAbsorbed, cpOutlierDropped, barsSplit, formFromStats, ivsChosenByFit, cpRecovered }
+        public enum Kind: String { case twinSplit, hiddenCP, duplicateDropped, timingSplit, fragmentAbsorbed, cpOutlierDropped, barsSplit, formFromStats, ivsChosenByFit, cpRecovered, cpChosenByFit }
         public var kind: Kind
         /// The row's index in the refined result.
         public var rowIndex: Int
@@ -99,9 +99,19 @@ public enum Refine {
         r.scan = forms.scan
         for m in forms.changes { r.changes.append(Change(kind: .formFromStats, rowIndex: r.scan.rows.first { $0.frames.first?.frame == m.label }?.index ?? 0, detail: m.detail)) }
         // and a row whose CP lost its first digit on every frame (rule `cp-recovered` for a leading digit), after the form: a read that fits another form as it stands is not a short one
-        let digits = recoverLeadingDigit(r.scan, readings: readings, engine: engine, gameMaster: gameMaster)
+        let digits = recoverLeadingDigit(r.scan, readings: readings, engine: engine, gameMaster: gameMaster, ticks: ticks.filter { $0.isFinite })
         r.scan = digits.scan
         for m in digits.changes { r.changes.append(Change(kind: .cpRecovered, rowIndex: r.scan.rows.first { $0.frames.first?.frame == m.label }?.index ?? 0, detail: m.detail)) }
+        // then the rows the solver still bent: a CP that fits the HP and the bars as read beats one that needs them changed (rules A, B and C in RefineDigits.swift)
+        let chosenRead = preferFittingRead(r.scan, readings: readings, engine: engine, gameMaster: gameMaster)
+        r.scan = chosenRead.scan
+        for m in chosenRead.changes { r.changes.append(Change(kind: .cpChosenByFit, rowIndex: r.scan.rows.first { $0.frames.first?.frame == m.label }?.index ?? 0, detail: m.detail)) }
+        let consensus = digitConsensus(r.scan, readings: readings, engine: engine, gameMaster: gameMaster)
+        r.scan = consensus.scan
+        for m in consensus.changes { r.changes.append(Change(kind: .cpRecovered, rowIndex: r.scan.rows.first { $0.frames.first?.frame == m.label }?.index ?? 0, detail: m.detail)) }
+        let swapped = oneSwappedDigit(r.scan, readings: readings, ticks: ticks.filter { $0.isFinite }, engine: engine, gameMaster: gameMaster)
+        r.scan = swapped.scan
+        for m in swapped.changes { r.changes.append(Change(kind: .cpRecovered, rowIndex: r.scan.rows.first { $0.frames.first?.frame == m.label }?.index ?? 0, detail: m.detail)) }
         r.baseRowCount = base.rows.count
         return r
     }

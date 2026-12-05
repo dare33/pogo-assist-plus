@@ -218,9 +218,9 @@ extension Refine {
     /// Rule `cp-recovered`, for a read that lost its leading digit. The JavaScript recovers a short CP read from the HP and bars only when a read of the right length does not exist and
     /// the bars were settled; here every frame of the stay is short (the model or a thumb covered the first digit: "939" for 1939, with "29" on another frame), the voted CP fits no level,
     /// and the row says `no-level-fits`, and no reading of the row carries a four-digit CP read (the grouper and the JavaScript recover only when a read of the right length does not exist). Each CP read is given one digit 1 to 9 in front (d x 1000 + read for a three-digit read; d x 100 + read and d x 1000 + read for a two-digit one),
-    /// up to the most CP the species can have. When EXACTLY ONE of those candidates gives the row's HP and exactly its bars at exactly one level (HP pins the level, so a wrong
+    /// (and, for a two-digit read, two digits 10 to 99 in front of it), up to the most CP the species can have. When EXACTLY ONE of those candidates gives the row's HP and exactly its bars at exactly one level (HP pins the level, so a wrong
     /// candidate is unlikely to fit), it is the CP: taken with `cp-recovered:<cp>-from-<read>`, the flag the JavaScript's own recovery leaves. Otherwise nothing changes.
-    static func recoverLeadingDigit(_ scan: ScanResult, readings: [FrameReading], engine: CoreEngine, gameMaster: GameMaster?) -> (scan: ScanResult, changes: [(label: String, detail: String)]) {
+    static func recoverLeadingDigit(_ scan: ScanResult, readings: [FrameReading], engine: CoreEngine, gameMaster: GameMaster?, ticks: [Double] = []) -> (scan: ScanResult, changes: [(label: String, detail: String)]) {
         guard let gm = gameMaster else { return (scan, []) }
         var labelIndex = [String: Int]()
         for (i, r) in readings.enumerated() { if let f = r.frame, labelIndex[f] == nil { labelIndex[f] = i } }
@@ -229,6 +229,8 @@ extension Refine {
             guard row.solveStatus == "none", row.flags.contains("no-level-fits"), let hp = row.hp, let read = row.ivsRead, !row.flags.contains("name-low-confidence") else { continue }
             var reads = Set([row.cp])
             for f in row.frames { if let l = f.frame.flatMap({ labelIndex[$0] }) { reads.formUnion(readings[l].cpReads ?? readings[l].cp.map { [$0] } ?? []) } }
+            // The same Pokémon's readings whose CP text gave no number (a thumb or a wing over it) still show digits: "CP8/65" beside a lone "55".
+            reads.formUnion(strayCpReads(of: row, readings: readings, ticks: ticks))
             // A full-length read among the row's readings means the digit was not lost: the grouper and the JavaScript refuse a recovery when one exists, and so does this.
             guard !reads.contains(where: { $0 >= 1000 }) else { continue }
             var candidates = Set<Int>()
@@ -236,6 +238,8 @@ extension Refine {
                 for d in 1...9 {
                     if r >= 100 { candidates.insert(d * 1000 + r) } else { candidates.insert(d * 100 + r); candidates.insert(d * 1000 + r) }
                 }
+                // Two digits lost in front of a two-digit read (2665 read as "65"): only the HP-and-bars test can pick among the ninety.
+                if r < 100 { for dd in 10...99 { candidates.insert(dd * 100 + r) } }
             }
             let ids = screenIds(row, readings: readings, labelIndex: labelIndex).filter { gm.byId[$0]?.baseStats != nil }
             var fits = [(cp: Int, id: String, levels: [Double])]()
@@ -256,5 +260,38 @@ extension Refine {
         }
         guard !changes.isEmpty else { return (scan, []) }
         return (ScanResult(rows: rows, review: rows.filter { !$0.flags.isEmpty }.map(reviewEntry), unmatched: scan.unmatched), changes)
+    }
+}
+
+extension Refine {
+    /// How far from the row's readings a reading with no CP number still counts as the same card: two reading steps (`fragmentDigitGapSeconds`).
+    static let strayReadWindowSeconds = fragmentDigitGapSeconds
+
+    /// The runs of two or more digits in the CP text of readings that read no CP number, when they are plainly this row's Pokémon: its screen name, its HP and (`sameBars`; `oneSwappedDigit` asks for the HP alone, since the bars of a card's first frames are still animating) its bars exactly, within
+    /// `strayReadWindowSeconds` of the row's readings and outside their span, with no swipe tick between. One array per reading, the runs as text (a leading 0 is kept: "017"). They are extra reads
+    /// for `recoverLeadingDigit` and evidence for `oneSwappedDigit`, never a CP of their own.
+    static func strayCpReadTexts(of row: ScanRow, readings: [FrameReading], ticks: [Double], sameBars: Bool = true) -> [[String]] {
+        let times = row.frames.compactMap(\.time)
+        guard let first = times.min(), let last = times.max(), times.count == row.frames.count, let hp = row.hp, let read = row.ivsRead else { return [] }
+        var out = [[String]]()
+        for r in readings {
+            guard r.cp == nil, (r.cpReads ?? []).isEmpty, let t = r.time, r.name == row.display, r.hp?.max == hp, !sameBars || (r.ivs == read && r.ivConfidence >= settledBarsConfidence),
+                  t >= first - strayReadWindowSeconds, t <= last + strayReadWindowSeconds else { continue }
+            if t >= first && t <= last { continue }   // inside the row's own span: a reading of another card cannot be told from this one's
+            let (lo, hi) = t < first ? (t, first) : (last, t)
+            guard !ticks.contains(where: { $0 > lo && $0 <= hi }) else { continue }
+            var runs = [String](), run = ""
+            for ch in r.cpText + " " {
+                if ch.isASCII, ch.isNumber { run.append(ch); continue }
+                if run.count >= 2 { runs.append(run) }
+                run = ""
+            }
+            if !runs.isEmpty { out.append(runs) }
+        }
+        return out
+    }
+
+    static func strayCpReads(of row: ScanRow, readings: [FrameReading], ticks: [Double]) -> [Int] {
+        strayCpReadTexts(of: row, readings: readings, ticks: ticks).flatMap { $0.compactMap { Int($0) } }
     }
 }
