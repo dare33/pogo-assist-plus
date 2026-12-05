@@ -19,6 +19,8 @@ extension Refine {
         let noFit = allowNoFit && row.solveStatus == "none" && row.flags.contains("no-level-fits")
         guard bent || noFit, let hp = row.hp, let read = row.ivsRead, row.cp > 0 else { return nil }
         guard !row.flags.contains("bars-unsettled"), !row.flags.contains("ivs-disagree"), !row.flags.contains("name-low-confidence") else { return nil }
+        // A Mega's CP is stored on its base Pokemon's saved entry without the row's flags, so a worked-out CP would lose its check there: Mega rows are left as the solver had them.
+        guard !isMegaForm(row.speciesId) else { return nil }
         return (hp, read)
     }
 
@@ -53,6 +55,9 @@ extension Refine {
         }
         return fits.count == 1 ? fits[0] : nil
     }
+
+    /// A Mega or Primal form's species id (`staraptor_mega`, `charizard_mega_x`, `kyogre_primal`).
+    static func isMegaForm(_ id: String) -> Bool { ["_mega_x", "_mega_y", "_mega", "_primal"].contains { id.hasSuffix($0) } }
 
     /// A swipe tick lies inside the row's readings (`t0 < tick <= t1`, the convention of the grouper): the readings on its two sides may be two cards.
     private static func tickInside(_ row: ScanRow, _ ticks: [Double]) -> Bool {
@@ -110,6 +115,8 @@ extension Refine {
             // CP that fits the bars as read is taken.
             let texts = frameReadTexts(row, readings: readings, labelIndex: index)
             guard texts.filter({ $0.contains(String(fit)) }).count >= texts.filter({ $0.contains(String(row.cp)) }).count else { continue }
+            // A tail read counts too ("639" beside "CP3639"): a digit two readings agree on is not the misread one.
+            guard digitSupport(row.cp, changing: fit, in: texts) < 2 else { continue }
             let found = exactFit(fit, hp: hp, ivs: read, ids: ids, gameMaster: gm)
             guard let fixed = taking(fit, ids: found.ids, into: row, read: read, flag: "cp-chosen-\(fit)-over-\(row.cp)", engine: engine) else { continue }
             rows[n] = fixed
@@ -183,8 +190,9 @@ extension Refine {
     /// are not one misread: Charizard "CP2017" and "017" on its next frame, against a fit at 2047.
     static func digitSupport(_ cp: Int, changing candidate: Int, in readings: [[String]]) -> Int {
         let old = Array(String(cp)), new = Array(String(candidate))
-        guard old.count == new.count else { return 0 }
-        return old.indices.filter { old[$0] != new[$0] }.map { k in
+        // Places are counted from the right, so a candidate of another length (996 against 1000) is compared digit for digit with the tail; a place the candidate lacks counts as changed.
+        func changed(_ k: Int) -> Bool { let j = new.count - (old.count - k); return j < 0 || new[j] != old[k] }
+        return old.indices.filter(changed).map { k in
             readings.filter { reads in
                 reads.contains { r in
                     let digits = Array(r), at = k - (old.count - digits.count)

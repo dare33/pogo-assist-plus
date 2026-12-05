@@ -264,4 +264,20 @@ final class DuoCpMisreadTests: XCTestCase {
         XCTAssertEqual(Refine.digitSupport(3543, changing: 3513, in: [["3543"]]), 1)
         XCTAssertEqual(Refine.digitSupport(3543, changing: 3513, in: [["3"]]), 0, "a short read that does not reach the place says nothing about it")
     }
+
+    // Confirmation-round fixes: the support gate counts tail reads and candidates of another length, and Mega rows are left alone.
+    func testATailReadSupportsTheDigitItShows() {
+        XCTAssertEqual(Refine.digitSupport(3639, changing: 3630, in: [["3630"], ["3639"], ["639"]]), 2)
+        XCTAssertEqual(Refine.digitSupport(3639, changing: 3630, in: [["3630"], ["3639"]]), 1)
+    }
+
+    func testSupportIsCountedAcrossLengths() {
+        XCTAssertEqual(Refine.digitSupport(996, changing: 1000, in: [["996"], ["996"], ["1000"]]), 2)
+        XCTAssertEqual(Refine.digitSupport(1000, changing: 996, in: [["1000"], ["1000"], ["996"]]), 2)
+    }
+
+    func testMegaAndPrimalFormsAreRecognised() {
+        for id in ["staraptor_mega", "charizard_mega_x", "mewtwo_mega_y", "kyogre_primal"] { XCTAssertTrue(Refine.isMegaForm(id), id) }
+        for id in ["staraptor", "meganium", "yanmega"] { XCTAssertFalse(Refine.isMegaForm(id), id) }
+    }
 }

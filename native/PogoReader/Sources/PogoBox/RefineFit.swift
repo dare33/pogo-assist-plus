@@ -259,7 +259,10 @@ extension Refine {
             // The one-leading-digit recovery from the row's own reads keeps its old standing (a note on an exact row). A CP only the two-leading-digit candidates or a stray read made possible is a check.
             var oneDigit = Set<Int>()
             for r in own where r >= 10 && r < 1000 { for d in 1...9 { oneDigit.insert(d * 1000 + r); if r < 100 { oneDigit.insert(d * 100 + r) } } }
-            if !oneDigit.contains(fits[0].cp) { fixed.flags.append("cp-inferred:\(fits[0].cp)-from-\(from)") }
+            if !oneDigit.contains(fits[0].cp) {
+                if isMegaForm(fits[0].id) { continue }   // a Mega's CP is saved without the row's flags, so it is not worked out this way (see `bentInputs`)
+                fixed.flags.append("cp-inferred:\(fits[0].cp)-from-\(from)")
+            }
             rows[n] = fixed
             changes.append((row.frames.first?.frame ?? "", "\(row.display) CP \(row.cp): every reading is short; with HP \(hp) and bars \(read.atk)/\(read.def)/\(read.hp) only CP \(fits[0].cp) fits (level \(fits[0].levels[0]))"))
         }
