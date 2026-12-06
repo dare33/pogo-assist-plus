@@ -276,7 +276,14 @@ final class FlowTests: XCTestCase {
             XCTAssertTrue(all.waitForExistence(timeout: 5))
             shot("history-\(appearance)-month-menu")
             all.tap()
-            expectation(for: NSPredicate(format: "label CONTAINS 'All'"), evaluatedWith: month)
+            // The first tap on the menu item can do nothing in whichever appearance runs first (simulator, iOS 27.2, 6 Dec 2026: the menu stays open with the month still ticked; cause not
+            // found). Tap again if the choice did not change: on the item if the menu is still open, else through the menu again.
+            let allChosen = NSPredicate(format: "label CONTAINS 'All'")
+            if XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: allChosen, object: month)], timeout: 3) != .completed {
+                if !all.exists { month.tap(); XCTAssertTrue(all.waitForExistence(timeout: 5)) }
+                all.tap()
+            }
+            expectation(for: allChosen, evaluatedWith: month)
             waitForExpectations(timeout: 5)
             XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Version '")).firstMatch.exists)
             // Scans tab: its own month choice and the saved scan.
